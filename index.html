@@ -9,7 +9,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body {
   margin: 0;
-  padding: 0 0 calc(112px + env(safe-area-inset-bottom, 0px)) 0;
+  padding: 0 0 calc(120px + env(safe-area-inset-bottom, 0px)) 0;
   font-family: system-ui, -apple-system, Roboto, sans-serif;
   color: #1e293b;
   background: linear-gradient(180deg, #eaf6ff 0%, #f5f8fc 52%, #eef4ff 100%);
@@ -39,17 +39,17 @@ button:active { transform: scale(0.98); }
 }
 .brand-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .logo-dot {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #fb923c, #ef4444);
-  color: #fff;
-  font-weight: 900;
-  font-size: 14px;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  border: 2px solid #fde68a;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+  box-shadow: 0 3px 8px rgba(234, 88, 12, 0.25);
 }
 .brand-name { font-size: 17px; font-weight: 900; color: #0f172a; }
 .gear-btn {
@@ -407,8 +407,8 @@ button:active { transform: scale(0.98); }
   background: #ffffff;
   border-top: 1px solid #e2e8f0;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  padding: 8px 4px calc(22px + env(safe-area-inset-bottom, 0px));
+  grid-template-columns: repeat(8, 1fr);
+  padding: 8px 2px calc(22px + env(safe-area-inset-bottom, 0px));
 }
 .b-tab {
   position: relative;
@@ -421,23 +421,23 @@ button:active { transform: scale(0.98); }
   align-items: center;
   justify-content: flex-end;
   gap: 3px;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   color: #64748b;
   cursor: pointer;
 }
 .b-tab.active { color: #0284c7; font-weight: 900; }
 .swap-orb {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: linear-gradient(135deg, #7c3aed, #f59e0b, #ef4444);
   color: #fde047;
-  font-size: 20px;
+  font-size: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: -18px;
+  margin-top: -16px;
   box-shadow: 0 8px 18px rgba(124, 58, 237, 0.35);
 }
 
@@ -468,7 +468,20 @@ button:active { transform: scale(0.98); }
 <header class="app-bar">
   <div class="brand-row">
     <div class="brand-left">
-      <div class="logo-dot">A</div>
+      <div class="logo-dot" title="ApexDex Bear">
+        <svg viewBox="0 0 36 36" width="28" height="28" aria-label="Con gấu">
+          <circle cx="9" cy="10" r="4.6" fill="#7c2d12"/>
+          <circle cx="27" cy="10" r="4.6" fill="#7c2d12"/>
+          <circle cx="9" cy="10" r="2.3" fill="#fed7aa"/>
+          <circle cx="27" cy="10" r="2.3" fill="#fed7aa"/>
+          <circle cx="18" cy="19" r="10.5" fill="#9a3412"/>
+          <ellipse cx="18" cy="22" rx="5.2" ry="3.8" fill="#ffedd5"/>
+          <circle cx="14.3" cy="17.5" r="1.5" fill="#0f172a"/>
+          <circle cx="21.7" cy="17.5" r="1.5" fill="#0f172a"/>
+          <ellipse cx="18" cy="20.6" rx="1.9" ry="1.3" fill="#431407"/>
+          <path d="M15.6 23.2 Q18 25.2 20.4 23.2" stroke="#431407" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
       <span class="brand-name">ApexDex</span>
       <button class="gear-btn" id="btnRpcGear" type="button" title="RPC">⚙</button>
     </div>
@@ -560,6 +573,11 @@ button:active { transform: scale(0.98); }
         <input class="ttl-in" id="inpTtlMin" type="number" min="1" value="20">
       </div>
 
+      <div class="meta-row">
+        <span style="color:#64748b;">Ước tính phí mạng BSC</span>
+        <span id="txtEstGas" style="color:#0f172a;">~$0.08</span>
+      </div>
+
       <button class="cta-swap" id="btnMainSwap" type="button">Hoán đổi (Trượt 0.5%)</button>
       <div class="notice-line" id="liveMsg">Sẵn sàng thao tác trên thiết bị này.</div>
     </div>
@@ -567,7 +585,10 @@ button:active { transform: scale(0.98); }
     <div class="panel" id="limitOrdersPanel">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
         <div class="qa-title" style="margin:0;">Lệnh giới hạn & TWAP</div>
-        <button class="btn-secondary" id="btnFillDueLimits" type="button">Khớp lệnh đạt giá</button>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-secondary" id="btnRunAllTwap" type="button">Chạy hết TWAP</button>
+          <button class="btn-secondary" id="btnFillDueLimits" type="button">Khớp lệnh</button>
+        </div>
       </div>
       <div id="limitOrderRows" style="font-size:12px;color:#64748b;">Chưa có lệnh giới hạn hoặc TWAP đang chờ.</div>
     </div>
@@ -664,6 +685,26 @@ button:active { transform: scale(0.98); }
     </div>
   </section>
 
+  <section id="sec-pool" class="sec-page hidden">
+    <div class="panel">
+      <h3 style="margin:0 0 8px;">Bể Thanh Khoản (Liquidity Pool)</h3>
+      <p style="font-size:13px;color:#475569;margin:0 0 10px;">Góp USDT + BNB vào bể thanh khoản để nhận thưởng LP giả lập.</p>
+      <div class="qa-2col">
+        <input class="qa-in" id="inpPoolUsdt" type="number" min="1" step="any" value="100" placeholder="Số USDT góp">
+        <div class="stat-banner" style="margin:0;padding:8px 10px;">
+          <span style="font-size:11px;color:#64748b;">APY ước tính:</span>
+          <strong style="color:#16a34a;">18.5%</strong>
+        </div>
+      </div>
+      <button class="connect-btn" id="btnAddPool" style="width:100%;padding:11px;" type="button">Thêm thanh khoản BNB/USDT</button>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 8px;">Vị Thế Thanh Khoản Của Bạn</h3>
+      <div id="poolPosRows"></div>
+    </div>
+  </section>
+
   <section id="sec-portfolio" class="sec-page hidden">
     <div class="panel">
       <div class="stat-banner">
@@ -709,13 +750,33 @@ button:active { transform: scale(0.98); }
     </div>
   </section>
 
+  <section id="sec-contacts" class="sec-page hidden">
+    <div class="panel">
+      <h3 style="margin:0 0 8px;">Danh Bạ Ví (Address Book)</h3>
+      <div class="qa-2col">
+        <input class="qa-in" id="inpContactName" type="text" placeholder="Tên gợi nhớ (VD: Ví chính)">
+        <input class="qa-in" id="inpContactAddr" type="text" placeholder="Địa chỉ 0x...">
+      </div>
+      <button class="connect-btn" id="btnSaveContact" style="width:100%;padding:10px;margin-bottom:10px;" type="button">Lưu địa chỉ ví</button>
+      <div id="contactRows"></div>
+    </div>
+  </section>
+
   <section id="sec-more" class="sec-page hidden">
     <div class="panel">
-      <h3 style="margin:0 0 8px;">Hồ Sơ Người Dùng & Ứng Dụng</h3>
+      <h3 style="margin:0 0 8px;">Hồ Sơ Người Dùng & Siêu Ứng Dụng (CH Play)</h3>
       <div id="appMetaRows" style="font-size:12px;line-height:1.65;margin-bottom:10px;"></div>
       <div class="qa-2col" style="margin-bottom:0;">
-        <input class="qa-in" id="inpProfileName" type="text" placeholder="Tên hiển thị (VD: Bảo Pi)">
+        <input class="qa-in" id="inpProfileName" type="text" placeholder="Tên hiển thị">
         <button class="btn-secondary" id="btnSaveProfileName" type="button">Lưu tên hiển thị</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 8px;">Bảo Mật Mã PIN (4 số)</h3>
+      <div class="qa-2col" style="margin-bottom:0;">
+        <input class="qa-in" id="inpPinCode" type="password" inputmode="numeric" maxlength="4" placeholder="Mã PIN 4 số">
+        <button class="btn-secondary" id="btnTogglePin" type="button">Bật / Tắt PIN</button>
       </div>
     </div>
 
@@ -768,10 +829,12 @@ button:active { transform: scale(0.98); }
 
 <nav class="bottom-nav">
   <button class="b-tab" data-sec="trade" type="button"><span>⇄</span><span>Giao dịch</span></button>
-  <button class="b-tab" data-sec="stocks" type="button"><span>📈</span><span>Chứng khoán</span></button>
+  <button class="b-tab" data-sec="stocks" type="button"><span>📈</span><span>Cổ phiếu</span></button>
   <button class="b-tab active" data-sec="swap" type="button"><span class="swap-orb">⚡</span><span>Swap</span></button>
   <button class="b-tab" data-sec="earn" type="button"><span>💰</span><span>Kiếm</span></button>
+  <button class="b-tab" data-sec="pool" type="button"><span>💧</span><span>Pool</span></button>
   <button class="b-tab" data-sec="portfolio" type="button"><span>👛</span><span>Danh mục</span></button>
+  <button class="b-tab" data-sec="contacts" type="button"><span>📒</span><span>Danh bạ</span></button>
   <button class="b-tab" data-sec="more" type="button"><span>⋮</span><span>Thêm</span></button>
 </nav>
 
@@ -787,7 +850,7 @@ button:active { transform: scale(0.98); }
 
 <script>
 (function(){
-  const APP_VERSION = "v2.1-play-ready";
+  const APP_VERSION = "v2.3-pro-dex";
   const BASE_PRICES = { BNB: 600, CAKE: 2.4, USDT: 1, BTCB: 68000, SOL: 185, TON: 6.5, AAPL: 238.5, NVDA: 142.8 };
   const GROUPS = {
     ALL: null,
@@ -844,6 +907,8 @@ button:active { transform: scale(0.98); }
       group: "ALL",
       mode: "swap",
       slip: 0.5,
+      pinEnabled: false,
+      pinCode: "",
       phone: { largeUi: false, lockQp: false, compactMsg: false, vibrate: false },
       prices: Object.assign({}, BASE_PRICES),
       historyPx: { BNB: [592, 596, 594, 599, 600], CAKE: [2.32, 2.36, 2.35, 2.39, 2.4], SOL: [181, 183, 182, 184, 185] },
@@ -851,6 +916,8 @@ button:active { transform: scale(0.98); }
       bal: { BNB: 0, CAKE: 0, USDT: 500, BTCB: 0, SOL: 0, TON: 0, AAPL: 0, NVDA: 0 },
       limitOrders: [],
       earnPositions: [],
+      poolPositions: [],
+      contacts: [],
       logs: ["Khởi tạo không gian ví riêng cho thiết bị."]
     };
   }
@@ -870,11 +937,15 @@ button:active { transform: scale(0.98); }
           d.rpc = d.rpc || DEFAULT_RPC;
           d.group = d.group || "ALL";
           d.extAddr = d.extAddr || "";
+          d.pinEnabled = !!d.pinEnabled;
+          d.pinCode = d.pinCode || "";
           d.prices = Object.assign({}, BASE_PRICES, d.prices || {});
           d.historyPx = d.historyPx || {};
           d.phone = Object.assign({ largeUi: false, lockQp: false, compactMsg: false, vibrate: false }, d.phone || {});
           d.limitOrders = Array.isArray(d.limitOrders) ? d.limitOrders : [];
           d.earnPositions = Array.isArray(d.earnPositions) ? d.earnPositions : [];
+          d.poolPositions = Array.isArray(d.poolPositions) ? d.poolPositions : [];
+          d.contacts = Array.isArray(d.contacts) ? d.contacts : [];
           d.logs = Array.isArray(d.logs) ? d.logs : [];
           return d;
         }
@@ -1003,6 +1074,7 @@ button:active { transform: scale(0.98); }
       el("txtFromUsd").textContent = "~" + (amt * pxFrom).toFixed(2) + " USD";
       el("inpToAmt").value = out > 0 ? out.toFixed(4) : "0";
       el("txtToUsd").textContent = "~" + (out * pxTo).toFixed(2) + " USD";
+      el("txtEstGas").textContent = amt > 0 ? "~$0.08 (0.00013 BNB)" : "~$0.00";
       el("txtQuoteInfo").textContent = st.mode === "twap" ? ("Chia " + parts + " đợt") : (st.mode === "limit" ? "Lệnh chờ khớp" : "Phí ~0.25%");
       el("btnMainSwap").textContent =
         st.mode === "twap" ? ("Tạo TWAP " + parts + " đợt (" + st.slip + "%)") :
@@ -1168,6 +1240,52 @@ button:active { transform: scale(0.98); }
         };
       });
 
+      const poolList = st.poolPositions || [];
+      el("poolPosRows").innerHTML = poolList.length ? poolList.map((pp, idx) =>
+        '<div class="row-item"><div><strong>BNB/USDT LP</strong> <span class="pill-tag pill-ok">+' + pp.lpReward.toFixed(2) + ' USDT</span><div style="font-size:11px;color:#64748b;">Góp: ' + pp.usdt + ' USDT + ' + pp.bnb.toFixed(4) + ' BNB</div></div><button class="btn-sell" data-rem-pool="' + idx + '" type="button">Rút Pool</button></div>'
+      ).join("") : '<div style="font-size:12px;color:#64748b;">Chưa có vị thế thanh khoản nào.</div>';
+
+      document.querySelectorAll("[data-rem-pool]").forEach((b) => {
+        b.onclick = () => {
+          vibrateTap();
+          const i = parseInt(b.dataset.remPool, 10);
+          const pp = st.poolPositions[i];
+          if(!pp) return;
+          st.bal.USDT = (st.bal.USDT || 0) + pp.usdt + pp.lpReward;
+          st.bal.BNB = (st.bal.BNB || 0) + pp.bnb;
+          st.poolPositions.splice(i, 1);
+          pushLog("Rút Pool +" + (pp.usdt + pp.lpReward).toFixed(2) + " USDT & +" + pp.bnb.toFixed(4) + " BNB");
+          render();
+          setMsg("Đã rút thanh khoản và thưởng LP về ví.");
+        };
+      });
+
+      const contactList = st.contacts || [];
+      el("contactRows").innerHTML = contactList.length ? contactList.map((ct, idx) =>
+        '<div class="row-item"><div><strong>' + ct.name + '</strong><div style="font-size:10px;color:#64748b;word-break:break-all;">' + ct.addr + '</div></div><div style="display:flex;gap:5px;"><button class="btn-secondary" data-use-ct="' + idx + '" type="button">Dùng</button><button class="btn-sell" data-del-ct="' + idx + '" type="button">Xóa</button></div></div>'
+      ).join("") : '<div style="font-size:12px;color:#64748b;">Chưa có địa chỉ nào trong danh bạ.</div>';
+
+      document.querySelectorAll("[data-use-ct]").forEach((b) => {
+        b.onclick = () => {
+          vibrateTap();
+          const ct = st.contacts[parseInt(b.dataset.useCt, 10)];
+          if(!ct) return;
+          el("inpXferTo").value = ct.addr;
+          switchSec("portfolio");
+          setMsg("Đã chọn địa chỉ của " + ct.name);
+        };
+      });
+
+      document.querySelectorAll("[data-del-ct]").forEach((b) => {
+        b.onclick = () => {
+          vibrateTap();
+          st.contacts.splice(parseInt(b.dataset.delCt, 10), 1);
+          saveVault(st);
+          render();
+          setMsg("Đã xóa địa chỉ khỏi danh bạ.");
+        };
+      });
+
       let totalUsd = 0;
       const allSyms = Object.keys(p);
       allSyms.forEach((s) => { totalUsd += (st.bal[s] || 0) * (p[s] || 0); });
@@ -1182,6 +1300,7 @@ button:active { transform: scale(0.98); }
       el("appMetaRows").innerHTML =
         '<div><strong>Người dùng:</strong> ' + (st.userName || "Thành viên") + '</div>' +
         '<div><strong>Phiên bản gói:</strong> ' + APP_VERSION + ' (CH Play / WebView Ready)</div>' +
+        '<div><strong>Khóa PIN:</strong> ' + (st.pinEnabled ? "Đang bật" : "Đang tắt") + '</div>' +
         '<div><strong>Chế độ lưu trữ:</strong> Riêng biệt theo từng máy (không dùng chung dữ liệu)</div>';
 
       el("devInfoRows").innerHTML =
@@ -1315,6 +1434,27 @@ button:active { transform: scale(0.98); }
     setMsg("Đã cập nhật biến động giá thị trường.");
   };
 
+  el("btnRunAllTwap").onclick = () => {
+    vibrateTap();
+    const p = allPrices();
+    let count = 0;
+    const keep = [];
+    (st.limitOrders || []).forEach((o) => {
+      if(o.type === "twap" && o.remAmt > 0){
+        const got = ((o.remAmt * (p[o.from] || 1)) / (p[o.to] || 1)) * (1 - st.slip / 100) * 0.9975;
+        st.bal[o.to] = (st.bal[o.to] || 0) + got;
+        pushLog("Hoàn tất TWAP +" + got.toFixed(4) + " " + o.to);
+        count += 1;
+      } else {
+        keep.push(o);
+      }
+    });
+    st.limitOrders = keep;
+    saveVault(st);
+    render();
+    setMsg(count ? ("Đã chạy hết " + count + " lệnh TWAP.") : "Không có lệnh TWAP đang chờ.");
+  };
+
   el("btnFillDueLimits").onclick = () => {
     vibrateTap();
     const p = allPrices();
@@ -1365,7 +1505,7 @@ button:active { transform: scale(0.98); }
       st.limitOrders.unshift({ type: "twap", from: f, to: t, amt, remAmt: amt, totalParts: parts, doneParts: 0 });
       pushLog("Tạo lệnh TWAP " + parts + " đợt cho " + amt + " " + f + " → " + t);
       render();
-      setMsg("Đã tạo TWAP " + parts + " đợt. Bấm Chạy 1 đợt để khớp từng phần.");
+      setMsg("Đã tạo TWAP " + parts + " đợt. Bấm Chạy 1 đợt hoặc Chạy hết TWAP.");
       return;
     }
 
@@ -1529,6 +1669,58 @@ button:active { transform: scale(0.98); }
     pushLog("Gửi Earn " + v + " USDT (" + label + ")");
     render();
     setMsg("Đã mở gói Earn " + v + " USDT");
+  };
+
+  el("btnAddPool").onclick = () => {
+    vibrateTap();
+    const p = allPrices();
+    const usdtAmt = parseFloat(el("inpPoolUsdt").value) || 0;
+    const bnbPx = p.BNB || 600;
+    const bnbAmt = usdtAmt / bnbPx;
+    if(usdtAmt <= 0 || (st.bal.USDT || 0) < usdtAmt || (st.bal.BNB || 0) < bnbAmt){
+      setMsg("Cần đủ " + usdtAmt.toFixed(2) + " USDT và " + bnbAmt.toFixed(4) + " BNB để góp Pool.");
+      return;
+    }
+    st.bal.USDT -= usdtAmt;
+    st.bal.BNB -= bnbAmt;
+    st.poolPositions.unshift({ usdt: usdtAmt, bnb: bnbAmt, lpReward: usdtAmt * 0.025 });
+    pushLog("Góp Pool " + usdtAmt + " USDT + " + bnbAmt.toFixed(4) + " BNB");
+    render();
+    setMsg("Đã thêm thanh khoản vào bể BNB/USDT.");
+  };
+
+  el("btnSaveContact").onclick = () => {
+    vibrateTap();
+    const name = (el("inpContactName").value || "").trim();
+    const addr = (el("inpContactAddr").value || "").trim();
+    if(!name || !addr){ setMsg("Nhập tên gợi nhớ và địa chỉ ví."); return; }
+    st.contacts.unshift({ name, addr });
+    el("inpContactName").value = "";
+    el("inpContactAddr").value = "";
+    saveVault(st);
+    render();
+    setMsg("Đã lưu " + name + " vào danh bạ.");
+  };
+
+  el("btnTogglePin").onclick = () => {
+    vibrateTap();
+    const pin = (el("inpPinCode").value || "").trim();
+    if(!st.pinEnabled){
+      if(pin.length < 4){ setMsg("Nhập mã PIN 4 chữ số trước khi bật."); return; }
+      st.pinCode = pin;
+      st.pinEnabled = true;
+      el("inpPinCode").value = "";
+      saveVault(st);
+      render();
+      setMsg("Đã bật khóa mã PIN 4 số.");
+    } else {
+      st.pinEnabled = false;
+      st.pinCode = "";
+      el("inpPinCode").value = "";
+      saveVault(st);
+      render();
+      setMsg("Đã tắt khóa mã PIN.");
+    }
   };
 
   el("btnXferSend").onclick = () => {

@@ -9,7 +9,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body {
   margin: 0;
-  padding: 0 0 96px 0;
+  padding: 0 0 104px 0;
   font-family: system-ui, -apple-system, Roboto, sans-serif;
   color: #1e293b;
   background: linear-gradient(180deg, #eaf6ff 0%, #f5f8fc 52%, #eef4ff 100%);
@@ -21,7 +21,7 @@ button:active { transform: scale(0.98); }
 .app-bar {
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 20;
   background: #ffffff;
   border-bottom: 1px solid #e2e8f0;
   padding: 10px 14px;
@@ -243,6 +243,17 @@ button:active { transform: scale(0.98); }
   box-shadow: 0 8px 18px rgba(2, 132, 199, 0.25);
 }
 
+.notice-line {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #0369a1;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .quick-add-box {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -291,12 +302,12 @@ button:active { transform: scale(0.98); }
 .hidden { display: none; }
 
 .bottom-nav {
-  min-height: 64px;
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 40;
+  min-height: 68px;
   background: #ffffff;
   border-top: 1px solid #e2e8f0;
   display: grid;
@@ -437,6 +448,7 @@ button:active { transform: scale(0.98); }
       </div>
 
       <button class="cta-swap" id="btnMainSwap" type="button">Hoán đổi (Trượt 0.5%)</button>
+      <div class="notice-line" id="liveMsg">Sẵn sàng thao tác trên thiết bị này.</div>
     </div>
 
     <div class="quick-add-box">
@@ -467,7 +479,7 @@ button:active { transform: scale(0.98); }
   <section id="sec-earn" class="sec-page hidden">
     <div class="panel">
       <h3 style="margin:0 0 8px;">Kiếm Thưởng (Earn)</h3>
-      <p style="font-size:13px;color:#475569;margin:0 0 10px;">Gửi USDT nhận thưởng CAKE/APEX vào tài khoản riêng của thiết bị.</p>
+      <p style="font-size:13px;color:#475569;margin:0 0 10px;">Gửi USDT nhận thưởng CAKE vào tài khoản riêng của thiết bị.</p>
       <div class="qa-row" style="grid-template-columns:1fr auto;">
         <input class="qa-in" id="inpEarnVal" type="number" min="1" value="100">
         <button class="connect-btn" id="btnRunEarn" type="button">Gửi Earn</button>
@@ -526,14 +538,23 @@ button:active { transform: scale(0.98); }
   ];
 
   function el(id){ return document.getElementById(id); }
+  function setMsg(txt){
+    const m = el("liveMsg");
+    if(m) m.textContent = txt;
+  }
+
   function getDev(){
-    const k = "apexdex_ui_dev_v1";
-    let v = localStorage.getItem(k);
-    if(!v){
-      v = "dev_" + Math.random().toString(36).slice(2, 9);
-      localStorage.setItem(k, v);
+    try {
+      const k = "apexdex_ui_dev_v1";
+      let v = localStorage.getItem(k);
+      if(!v){
+        v = "dev_" + Math.random().toString(36).slice(2, 9);
+        localStorage.setItem(k, v);
+      }
+      return v;
+    } catch(e){
+      return "dev_mem_only";
     }
-    return v;
   }
   const DEV = getDev();
   const STORE_KEY = "apexdex_ui_vault_" + DEV;
@@ -558,18 +579,22 @@ button:active { transform: scale(0.98); }
     };
   }
 
+  function saveVault(next){
+    st = next;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch(e){}
+  }
+
   function loadVault(){
     try {
       const r = localStorage.getItem(STORE_KEY);
       if(r){ const d = JSON.parse(r); if(d && d.bal) return d; }
     } catch(e){}
     const v = freshVault();
-    saveVault(v);
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch(e){}
     return v;
   }
 
   let st = loadVault();
-  function saveVault(next){ st = next; localStorage.setItem(STORE_KEY, JSON.stringify(st)); }
   function pushLog(msg){ st.logs = [msg].concat(st.logs || []).slice(0, 20); saveVault(st); }
 
   function allPrices(){
@@ -590,53 +615,55 @@ button:active { transform: scale(0.98); }
   }
 
   function render(){
-    syncSelects();
-    const p = allPrices();
-    const f = el("selFromTok").value || "BNB";
-    const t = el("selToTok").value || "CAKE";
-    const amt = parseFloat(el("inpFromAmt").value) || 0;
-    const limPx = parseFloat(el("inpLimitPrice").value) || p[f] || 1;
-    const pxFrom = st.mode === "limit" ? limPx : (p[f] || 1);
-    const pxTo = p[t] || 1;
-    const out = amt > 0 ? ((amt * pxFrom) / pxTo) * (1 - st.slip / 100) : 0;
+    try {
+      syncSelects();
+      const p = allPrices();
+      const f = el("selFromTok").value || "BNB";
+      const t = el("selToTok").value || "CAKE";
+      const amt = parseFloat(el("inpFromAmt").value) || 0;
+      const limPx = parseFloat(el("inpLimitPrice").value) || p[f] || 1;
+      const pxFrom = st.mode === "limit" ? limPx : (p[f] || 1);
+      const pxTo = p[t] || 1;
+      const out = amt > 0 ? ((amt * pxFrom) / pxTo) * (1 - st.slip / 100) : 0;
 
-    el("limitPriceBox").classList.toggle("hidden", st.mode !== "limit");
-    el("txtFromBal").textContent = "Số dư: " + (st.bal[f] || 0).toFixed(4) + " " + f;
-    el("txtFromUsd").textContent = "~" + (amt * pxFrom).toFixed(2) + " USD";
-    el("inpToAmt").value = out > 0 ? out.toFixed(4) : "0";
-    el("txtToUsd").textContent = "~" + (out * pxTo).toFixed(2) + " USD";
-    el("btnMainSwap").textContent = "Hoán đổi (Trượt " + st.slip + "%)";
+      el("limitPriceBox").classList.toggle("hidden", st.mode !== "limit");
+      el("txtFromBal").textContent = "Số dư: " + (st.bal[f] || 0).toFixed(4) + " " + f;
+      el("txtFromUsd").textContent = "~" + (amt * pxFrom).toFixed(2) + " USD";
+      el("inpToAmt").value = out > 0 ? out.toFixed(4) : "0";
+      el("txtToUsd").textContent = "~" + (out * pxTo).toFixed(2) + " USD";
+      el("btnMainSwap").textContent = "Hoán đổi (Trượt " + st.slip + "%)";
 
-    el("marketRows").innerHTML = Object.keys(p).map((s) =>
-      '<div class="row-item"><div><strong>' + s + '</strong><div style="font-size:11px;color:#64748b;">Số dư: ' + (st.bal[s] || 0).toFixed(4) + '</div></div><strong>$' + p[s] + '</strong></div>'
-    ).join("");
+      el("marketRows").innerHTML = Object.keys(p).map((s) =>
+        '<div class="row-item"><div><strong>' + s + '</strong><div style="font-size:11px;color:#64748b;">Số dư: ' + (st.bal[s] || 0).toFixed(4) + '</div></div><strong>$' + p[s] + '</strong></div>'
+      ).join("");
 
-    el("stockRows").innerHTML = STOCKS.map((x) =>
-      '<div class="row-item"><div><strong>' + x.sym + '</strong><div style="font-size:11px;color:#64748b;">' + x.name + '</div></div><strong>$' + x.px + '</strong></div>'
-    ).join("");
+      el("stockRows").innerHTML = STOCKS.map((x) =>
+        '<div class="row-item"><div><strong>' + x.sym + '</strong><div style="font-size:11px;color:#64748b;">' + x.name + '</div></div><strong>$' + x.px + '</strong></div>'
+      ).join("");
 
-    el("portRows").innerHTML = Object.keys(p).map((s) =>
-      '<div class="row-item"><div><strong>' + s + '</strong></div><div style="text-align:right;"><strong>' + (st.bal[s] || 0).toFixed(4) + '</strong><div style="font-size:11px;color:#64748b;">≈ $' + ((st.bal[s] || 0) * p[s]).toFixed(2) + '</div></div></div>'
-    ).join("");
+      el("portRows").innerHTML = Object.keys(p).map((s) =>
+        '<div class="row-item"><div><strong>' + s + '</strong></div><div style="text-align:right;"><strong>' + (st.bal[s] || 0).toFixed(4) + '</strong><div style="font-size:11px;color:#64748b;">≈ $' + ((st.bal[s] || 0) * p[s]).toFixed(2) + '</div></div></div>'
+      ).join("");
 
-    el("histRows").innerHTML = (st.logs || []).map((m) => '<div class="row-item">' + m + '</div>').join("");
-    el("devInfoRows").innerHTML =
-      '<div><strong>Tài khoản:</strong> ' + st.acctName + '</div>' +
-      '<div><strong>Mã máy:</strong> ' + DEV + '</div>' +
-      '<div><strong>Địa chỉ ví:</strong> <span style="word-break:break-all;">' + st.addr + '</span></div>';
+      el("histRows").innerHTML = (st.logs || []).map((m) => '<div class="row-item">' + m + '</div>').join("");
+      el("devInfoRows").innerHTML =
+        '<div><strong>Tài khoản:</strong> ' + st.acctName + '</div>' +
+        '<div><strong>Mã máy:</strong> ' + DEV + '</div>' +
+        '<div><strong>Địa chỉ ví:</strong> <span style="word-break:break-all;">' + st.addr + '</span></div>';
+    } catch(e){
+      setMsg("Đã khôi phục hiển thị an toàn.");
+    }
   }
 
-  function activateBottomTab(btn){
-    if(!btn) return;
-    const target = btn.dataset.sec;
+  function switchSec(target){
+    if(!target) return;
     document.querySelectorAll(".sec-page").forEach((s) => s.classList.toggle("hidden", s.id !== "sec-" + target));
-    document.querySelectorAll(".bottom-nav .b-tab").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".bottom-nav .b-tab").forEach((b) => b.classList.toggle("active", b.dataset.sec === target));
+    setMsg("Đang mở mục: " + target);
   }
+
   document.querySelectorAll(".bottom-nav .b-tab").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.preventDefault();
-      activateBottomTab(btn);
-    });
+    btn.addEventListener("click", () => switchSec(btn.dataset.sec));
   });
 
   document.querySelectorAll(".mode-t").forEach((btn) => {
@@ -645,6 +672,7 @@ button:active { transform: scale(0.98); }
       document.querySelectorAll(".mode-t").forEach((b) => b.classList.toggle("active", b === btn));
       saveVault(st);
       render();
+      setMsg("Chế độ: " + btn.textContent);
     };
   });
 
@@ -655,6 +683,7 @@ button:active { transform: scale(0.98); }
       document.querySelectorAll(".slip-b[data-slip]").forEach((b) => b.classList.toggle("active", b === btn));
       saveVault(st);
       render();
+      setMsg("Trượt giá đặt thành " + st.slip + "%");
     };
   });
 
@@ -674,6 +703,7 @@ button:active { transform: scale(0.98); }
       if(allPrices()[sym]) el("selToTok").value = sym;
       document.querySelectorAll(".qp-item").forEach((b) => b.classList.toggle("active", b === btn));
       render();
+      setMsg("Đã chọn cặp nhanh: " + sym);
     };
   });
 
@@ -682,6 +712,7 @@ button:active { transform: scale(0.98); }
     el("selFromTok").value = el("selToTok").value;
     el("selToTok").value = tmp;
     render();
+    setMsg("Đã đảo chiều cặp token");
   };
 
   el("selFromTok").onchange = render;
@@ -694,21 +725,21 @@ button:active { transform: scale(0.98); }
     const f = el("selFromTok").value;
     const t = el("selToTok").value;
     const amt = parseFloat(el("inpFromAmt").value) || 0;
-    if(f === t || amt <= 0){ alert("Chọn 2 coin khác nhau và nhập số lượng > 0."); return; }
-    if((st.bal[f] || 0) < amt){ alert("Số dư " + f + " hiện tại là " + (st.bal[f] || 0).toFixed(4) + ". Bạn có thể nạp thêm trong Danh mục hoặc bấm Kết nối Ví."); return; }
+    if(f === t || amt <= 0){ setMsg("Chọn 2 coin khác nhau và nhập số lượng > 0."); return; }
+    if((st.bal[f] || 0) < amt){ setMsg("Số dư " + f + " đang là " + (st.bal[f] || 0).toFixed(4) + ". Bấm Kết nối Ví để nạp thêm."); return; }
     const out = ((amt * (p[f] || 1)) / (p[t] || 1)) * (1 - st.slip / 100);
     st.bal[f] -= amt;
     st.bal[t] = (st.bal[t] || 0) + out;
     pushLog("Hoán đổi " + amt + " " + f + " -> " + out.toFixed(4) + " " + t);
     render();
-    alert("Đã hoán đổi thành công: +" + out.toFixed(4) + " " + t);
+    setMsg("Đã hoán đổi +" + out.toFixed(4) + " " + t);
   };
 
   el("btnQuickAdd").onclick = () => {
     const sym = (el("inpQuickSym").value || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "");
     const px = parseFloat(el("inpQuickPx").value) || 0;
     const addr = (el("inpQuickAddr").value || "").trim();
-    if(!sym || px <= 0){ alert("Nhập mã coin và giá USD > 0."); return; }
+    if(!sym || px <= 0){ setMsg("Nhập mã coin và giá USD > 0."); return; }
     st.custom[sym] = { price: px, addr };
     st.bal[sym] = st.bal[sym] || 0;
     el("selToTok").value = sym;
@@ -717,6 +748,7 @@ button:active { transform: scale(0.98); }
     el("inpQuickAddr").value = "";
     pushLog("Thêm coin nhanh: " + sym + " ($" + px + ")");
     render();
+    setMsg("Đã thêm coin " + sym);
   };
 
   el("btnConnectWallet").onclick = () => {
@@ -725,16 +757,15 @@ button:active { transform: scale(0.98); }
       '<div><strong>Địa chỉ:</strong> <span style="word-break:break-all;">' + st.addr + '</span></div>' +
       '<div style="margin-top:10px;"><button class="connect-btn" id="btnAddDemoFunds" type="button">Cấp thêm 10 BNB & 1000 USDT</button></div>';
     el("walletModal").classList.add("open");
-    setTimeout(() => {
-      const b = el("btnAddDemoFunds");
-      if(b) b.onclick = () => {
-        st.bal.BNB = (st.bal.BNB || 0) + 10;
-        st.bal.USDT = (st.bal.USDT || 0) + 1000;
-        pushLog("Nạp +10 BNB & +1000 USDT");
-        el("walletModal").classList.remove("open");
-        render();
-      };
-    }, 0);
+    const b = el("btnAddDemoFunds");
+    if(b) b.onclick = () => {
+      st.bal.BNB = (st.bal.BNB || 0) + 10;
+      st.bal.USDT = (st.bal.USDT || 0) + 1000;
+      pushLog("Nạp +10 BNB & +1000 USDT");
+      el("walletModal").classList.remove("open");
+      render();
+      setMsg("Đã cấp +10 BNB & +1000 USDT");
+    };
   };
 
   el("btnRpcGear").onclick = () => {
@@ -745,19 +776,19 @@ button:active { transform: scale(0.98); }
   };
 
   el("btnCloseWalletM").onclick = () => el("walletModal").classList.remove("open");
-  el("btnTopUpDemo").onclick = () => { st.bal.USDT = (st.bal.USDT || 0) + 1000; pushLog("Nạp +1000 USDT"); render(); };
+  el("btnTopUpDemo").onclick = () => { st.bal.USDT = (st.bal.USDT || 0) + 1000; pushLog("Nạp +1000 USDT"); render(); setMsg("Đã nạp +1000 USDT"); };
   el("btnRunEarn").onclick = () => {
     const v = parseFloat(el("inpEarnVal").value) || 0;
-    if(v <= 0 || (st.bal.USDT || 0) < v){ alert("Số dư USDT không đủ."); return; }
+    if(v <= 0 || (st.bal.USDT || 0) < v){ setMsg("Số dư USDT không đủ."); return; }
     st.bal.CAKE = (st.bal.CAKE || 0) + (v * 0.05);
     pushLog("Earn " + v + " USDT -> +" + (v * 0.05).toFixed(2) + " CAKE");
     render();
-    alert("Đã nhận thưởng Earn.");
+    setMsg("Đã nhận thưởng Earn");
   };
   el("btnNewIsolatedAcct").onclick = () => {
-    if(!confirm("Tạo tài khoản riêng mới cho máy này?")) return;
     saveVault(freshVault());
     render();
+    setMsg("Đã tạo tài khoản mới cho máy");
   };
   el("inpSearchCoin").oninput = () => {
     const q = (el("inpSearchCoin").value || "").trim().toUpperCase();

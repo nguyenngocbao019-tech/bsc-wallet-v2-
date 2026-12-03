@@ -9,13 +9,18 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body {
   margin: 0;
-  padding: 0 0 108px 0;
+  padding: 0 0 112px 0;
   font-family: system-ui, -apple-system, Roboto, sans-serif;
   color: #1e293b;
   background: linear-gradient(180deg, #eaf6ff 0%, #f5f8fc 52%, #eef4ff 100%);
   min-height: 100vh;
 }
-button, input, select { font-family: inherit; touch-action: manipulation; }
+body.large-ui { font-size: 16px; }
+body.large-ui button { min-height: 44px; }
+body.compact-msg .notice-line { display: none; }
+body.lock-qp .quick-pairs { overflow-x: hidden; gap: 8px; }
+
+button, input, select, textarea { font-family: inherit; touch-action: manipulation; }
 button:active { transform: scale(0.98); }
 
 .app-bar {
@@ -307,6 +312,7 @@ button:active { transform: scale(0.98); }
 .qa-title { font-size: 13px; font-weight: 800; color: #1e293b; margin-bottom: 10px; }
 .qa-row { display: grid; grid-template-columns: 1.2fr 0.9fr auto; gap: 8px; margin-bottom: 8px; }
 .qa-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.qa-3col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
 .qa-in {
   border: 1px solid #cbd5e1;
   background: #fff;
@@ -347,6 +353,14 @@ button:active { transform: scale(0.98); }
   background: #e0f2fe;
   color: #0369a1;
 }
+.pill-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+.pill-ok {
+  background: #dcfce7;
+  color: #166534;
+}
 .stat-banner {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -356,6 +370,31 @@ button:active { transform: scale(0.98); }
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+.toggle-chip {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.toggle-chip.on {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+.mini-chart {
+  width: 100%;
+  height: 110px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  display: block;
 }
 .hidden { display: none; }
 
@@ -420,6 +459,8 @@ button:active { transform: scale(0.98); }
   background: #ffffff;
   border-radius: 20px;
   padding: 16px;
+  max-height: 85vh;
+  overflow-y: auto;
 }
 </style>
 </head>
@@ -436,10 +477,10 @@ button:active { transform: scale(0.98); }
     <button class="connect-btn" id="btnConnectWallet" type="button">Kết nối Ví</button>
   </div>
   <div class="quick-pairs">
-    <button class="qp-item active" data-qp="BNB" type="button">🔥 NỔI BẬT</button>
-    <button class="qp-item" data-qp="BNB" type="button">BNB/USDT <span class="qp-badge">BSC</span></button>
-    <button class="qp-item" data-qp="SOL" type="button">BTCB/SOL/TON <span style="color:#0284c7">TECH</span></button>
-    <button class="qp-item" data-qp="CAKE" type="button">NVDA/AAPL/CAKE</button>
+    <button class="qp-item active" data-qp="ALL" data-sel="BNB" type="button">🔥 NỔI BẬT</button>
+    <button class="qp-item" data-qp="BSC" data-sel="BNB" type="button">BNB/USDT <span class="qp-badge">BSC</span></button>
+    <button class="qp-item" data-qp="TECH" data-sel="SOL" type="button">BTCB/SOL/TON <span style="color:#0284c7">TECH</span></button>
+    <button class="qp-item" data-qp="STOCK" data-sel="CAKE" type="button">NVDA/AAPL/CAKE</button>
   </div>
 </header>
 
@@ -525,8 +566,11 @@ button:active { transform: scale(0.98); }
     </div>
 
     <div class="panel" id="limitOrdersPanel">
-      <div class="qa-title">Lệnh giới hạn đang chờ khớp</div>
-      <div id="limitOrderRows" style="font-size:12px;color:#64748b;">Chưa có lệnh giới hạn đang chờ.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div class="qa-title" style="margin:0;">Lệnh giới hạn & TWAP</div>
+        <button class="btn-secondary" id="btnFillDueLimits" type="button">Khớp lệnh đạt giá</button>
+      </div>
+      <div id="limitOrderRows" style="font-size:12px;color:#64748b;">Chưa có lệnh giới hạn hoặc TWAP đang chờ.</div>
     </div>
 
     <div class="quick-add-box">
@@ -537,6 +581,7 @@ button:active { transform: scale(0.98); }
         <button class="qa-add" id="btnQuickAdd" type="button">Thêm</button>
       </div>
       <input class="qa-in" id="inpQuickAddr" type="text" placeholder="Contract BEP-20 tùy chọn (0x... để lưu thông tin)">
+      <div id="customCoinRows" style="margin-top:8px;"></div>
     </div>
   </section>
 
@@ -544,16 +589,20 @@ button:active { transform: scale(0.98); }
     <div class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
         <h3 style="margin:0;">Giao Dịch Spot</h3>
-        <select class="tok-sel" id="selTradePair"></select>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn-secondary" id="btnTickMarket" type="button">Cập nhật giá</button>
+          <select class="tok-sel" id="selTradePair"></select>
+        </div>
       </div>
+      <canvas id="spotChartCanvas" class="mini-chart" width="480" height="110"></canvas>
       <div class="stat-banner">
         <div>
           <div style="font-size:11px;color:#64748b;">Giá tham chiếu</div>
           <strong id="txtTradePx" style="font-size:16px;">$0.00</strong>
         </div>
         <div style="text-align:right;">
-          <div style="font-size:11px;color:#64748b;">Số dư USDT</div>
-          <strong id="txtTradeUsdt" style="font-size:14px;">0.00</strong>
+          <div style="font-size:11px;color:#64748b;">Số dư USDT / Coin</div>
+          <strong id="txtTradeUsdt" style="font-size:13px;">0.00</strong>
         </div>
       </div>
       <div class="qa-2col">
@@ -567,7 +616,7 @@ button:active { transform: scale(0.98); }
     </div>
 
     <div class="panel">
-      <h3 style="margin:0 0 8px;">Sổ Lệnh Tham Khảo</h3>
+      <h3 style="margin:0 0 8px;">Sổ Lệnh Đa Tầng</h3>
       <div id="orderBookRows"></div>
     </div>
 
@@ -600,6 +649,7 @@ button:active { transform: scale(0.98); }
         <select class="qa-in" id="selEarnPlan">
           <option value="0.05">Gói linh hoạt (+5% CAKE)</option>
           <option value="0.12">Gói 30 ngày (+12% CAKE)</option>
+          <option value="0.24">Gói 90 ngày (+24% CAKE)</option>
         </select>
       </div>
       <div class="stat-banner">
@@ -629,13 +679,17 @@ button:active { transform: scale(0.98); }
     </div>
 
     <div class="panel">
-      <h3 style="margin:0 0 8px;">Chuyển Nội Bộ Nhanh</h3>
+      <h3 style="margin:0 0 8px;">Nạp / Rút & Chuyển Nội Bộ</h3>
       <div class="qa-row">
         <select class="qa-in" id="selXferTok"></select>
         <input class="qa-in" id="inpXferAmt" type="number" min="0" step="any" placeholder="Số lượng">
         <button class="qa-add" id="btnXferSend" type="button">Chuyển</button>
       </div>
-      <input class="qa-in" id="inpXferTo" type="text" placeholder="Địa chỉ ví nhận (0x...)">
+      <input class="qa-in" id="inpXferTo" type="text" placeholder="Địa chỉ ví nhận (0x...)" style="margin-bottom:8px;">
+      <div class="qa-2col" style="margin-bottom:0;">
+        <button class="btn-buy" id="btnDepositTok" style="padding:9px;" type="button">Nạp số dư</button>
+        <button class="btn-sell" id="btnWithdrawTok" style="padding:9px;" type="button">Rút số dư</button>
+      </div>
     </div>
 
     <div class="panel">
@@ -645,9 +699,50 @@ button:active { transform: scale(0.98); }
       </div>
       <div id="histRows" style="font-size:12px;"></div>
     </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 8px;">Sao Lưu & Khôi Phục Dữ Liệu (JSON)</h3>
+      <textarea class="qa-in" id="txtBackupJson" rows="3" placeholder="Mã JSON của ví hiện tại để sao chép lưu giữ hoặc dán mã vào để khôi phục..." style="margin-bottom:8px;"></textarea>
+      <div class="qa-2col" style="margin-bottom:0;">
+        <button class="btn-secondary" id="btnExportJson" type="button">Xuất dữ liệu ví</button>
+        <button class="connect-btn" id="btnImportJson" type="button">Khôi phục dữ liệu</button>
+      </div>
+    </div>
   </section>
 
   <section id="sec-more" class="sec-page hidden">
+    <div class="panel">
+      <h3 style="margin:0 0 8px;">Cài Đặt Điện Thoại</h3>
+      <div class="row-item">
+        <div>
+          <strong>Nút lớn & chữ dễ bấm</strong>
+          <div style="font-size:11px;color:#64748b;">Tăng kích thước chữ và vùng chạm ngón tay</div>
+        </div>
+        <button class="toggle-chip" id="btnSetLargeUi" type="button">Tắt</button>
+      </div>
+      <div class="row-item">
+        <div>
+          <strong>Giữ gọn hàng cặp coin đầu trang</strong>
+          <div style="font-size:11px;color:#64748b;">Tránh lướt ngang nhầm khi cuộn màn hình</div>
+        </div>
+        <button class="toggle-chip" id="btnSetLockQp" type="button">Tắt</button>
+      </div>
+      <div class="row-item">
+        <div>
+          <strong>Ẩn thanh thông báo trạng thái</strong>
+          <div style="font-size:11px;color:#64748b;">Tiết kiệm chiều cao cho màn hình điện thoại nhỏ</div>
+        </div>
+        <button class="toggle-chip" id="btnSetCompactMsg" type="button">Tắt</button>
+      </div>
+      <div class="row-item">
+        <div>
+          <strong>Rung nhẹ khi bấm nút</strong>
+          <div style="font-size:11px;color:#64748b;">Phản hồi xúc giác trên máy hỗ trợ rung</div>
+        </div>
+        <button class="toggle-chip" id="btnSetVibrate" type="button">Tắt</button>
+      </div>
+    </div>
+
     <div class="panel">
       <h3 style="margin:0 0 8px;">Tài Khoản Riêng Thiết Bị</h3>
       <div id="devInfoRows" style="font-size:12px;line-height:1.65;margin-bottom:10px;"></div>
@@ -684,7 +779,13 @@ button:active { transform: scale(0.98); }
 
 <script>
 (function(){
-  const PRICES = { BNB: 600, CAKE: 2.4, USDT: 1, BTCB: 68000, SOL: 185, TON: 6.5, AAPL: 238.5, NVDA: 142.8 };
+  const BASE_PRICES = { BNB: 600, CAKE: 2.4, USDT: 1, BTCB: 68000, SOL: 185, TON: 6.5, AAPL: 238.5, NVDA: 142.8 };
+  const GROUPS = {
+    ALL: null,
+    BSC: ["BNB", "CAKE", "USDT"],
+    TECH: ["BTCB", "SOL", "TON"],
+    STOCK: ["NVDA", "AAPL", "CAKE"]
+  };
   const STOCKS = [
     { sym: "NVDA", name: "NVIDIA Tokenized", px: 142.8 },
     { sym: "AAPL", name: "Apple Tokenized", px: 238.5 }
@@ -692,6 +793,9 @@ button:active { transform: scale(0.98); }
   const DEFAULT_RPC = "https://bsc-dataseed.bnbchain.org/";
 
   function el(id){ return document.getElementById(id); }
+  function vibrateTap(){
+    try { if(st && st.phone && st.phone.vibrate && navigator.vibrate) navigator.vibrate(12); } catch(e){}
+  }
   function setMsg(txt){
     const m = el("liveMsg");
     if(m) m.textContent = txt;
@@ -725,9 +829,14 @@ button:active { transform: scale(0.98); }
     return {
       acctName: "Ví #" + id,
       addr: makeAddr(DEV + id),
+      extAddr: "",
       rpc: DEFAULT_RPC,
+      group: "ALL",
       mode: "swap",
       slip: 0.5,
+      phone: { largeUi: false, lockQp: false, compactMsg: false, vibrate: false },
+      prices: Object.assign({}, BASE_PRICES),
+      historyPx: { BNB: [592, 596, 594, 599, 600], CAKE: [2.32, 2.36, 2.35, 2.39, 2.4], SOL: [181, 183, 182, 184, 185] },
       custom: {},
       bal: { BNB: 0, CAKE: 0, USDT: 500, BTCB: 0, SOL: 0, TON: 0, AAPL: 0, NVDA: 0 },
       limitOrders: [],
@@ -748,6 +857,11 @@ button:active { transform: scale(0.98); }
         const d = JSON.parse(r);
         if(d && d.bal){
           d.rpc = d.rpc || DEFAULT_RPC;
+          d.group = d.group || "ALL";
+          d.extAddr = d.extAddr || "";
+          d.prices = Object.assign({}, BASE_PRICES, d.prices || {});
+          d.historyPx = d.historyPx || {};
+          d.phone = Object.assign({ largeUi: false, lockQp: false, compactMsg: false, vibrate: false }, d.phone || {});
           d.limitOrders = Array.isArray(d.limitOrders) ? d.limitOrders : [];
           d.earnPositions = Array.isArray(d.earnPositions) ? d.earnPositions : [];
           d.logs = Array.isArray(d.logs) ? d.logs : [];
@@ -761,19 +875,86 @@ button:active { transform: scale(0.98); }
   }
 
   let st = loadVault();
-  function pushLog(msg){ st.logs = [msg].concat(st.logs || []).slice(0, 30); saveVault(st); }
+  function pushLog(msg){ st.logs = [msg].concat(st.logs || []).slice(0, 40); saveVault(st); }
 
   function allPrices(){
-    const m = Object.assign({}, PRICES);
+    const m = Object.assign({}, BASE_PRICES, st.prices || {});
     Object.keys(st.custom || {}).forEach((k) => { m[k] = st.custom[k].price; });
     return m;
   }
 
+  function recordPricePoint(sym, px){
+    st.historyPx = st.historyPx || {};
+    const arr = Array.isArray(st.historyPx[sym]) ? st.historyPx[sym].slice(-15) : [px * 0.99, px * 0.995];
+    arr.push(Number(px.toFixed(4)));
+    st.historyPx[sym] = arr;
+  }
+
+  function drawMiniChart(sym, px){
+    const c = el("spotChartCanvas");
+    if(!c || !c.getContext) return;
+    const ctx = c.getContext("2d");
+    const w = c.width, h = c.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const series = (st.historyPx && Array.isArray(st.historyPx[sym]) && st.historyPx[sym].length > 1)
+      ? st.historyPx[sym]
+      : [px * 0.985, px * 0.992, px * 0.989, px * 0.997, px];
+
+    const minV = Math.min.apply(null, series);
+    const maxV = Math.max.apply(null, series);
+    const span = (maxV - minV) || (px * 0.01) || 1;
+
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1;
+    for(let g = 1; g <= 3; g++){
+      const y = (h / 4) * g;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    ctx.strokeStyle = "#0284c7";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    series.forEach((v, i) => {
+      const x = 14 + (i * (w - 28)) / Math.max(1, series.length - 1);
+      const y = h - 14 - ((v - minV) / span) * (h - 28);
+      if(i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.fillText(sym + "/USDT · Cao: $" + maxV.toFixed(2) + " · Thấp: $" + minV.toFixed(2), 12, 16);
+  }
+
+  function applyPhonePrefs(){
+    const ph = st.phone || {};
+    document.body.classList.toggle("large-ui", !!ph.largeUi);
+    document.body.classList.toggle("lock-qp", !!ph.lockQp);
+    document.body.classList.toggle("compact-msg", !!ph.compactMsg);
+
+    const map = [
+      ["btnSetLargeUi", !!ph.largeUi],
+      ["btnSetLockQp", !!ph.lockQp],
+      ["btnSetCompactMsg", !!ph.compactMsg],
+      ["btnSetVibrate", !!ph.vibrate]
+    ];
+    map.forEach(([id, on]) => {
+      const b = el(id);
+      if(!b) return;
+      b.textContent = on ? "Bật" : "Tắt";
+      b.classList.toggle("on", on);
+    });
+  }
+
   function syncSelects(){
     const p = allPrices();
+    const allSyms = Object.keys(p);
     const q = (el("inpSearchCoin").value || "").trim().toUpperCase();
-    const syms = Object.keys(p).filter((s) => !q || s.includes(q));
-    const list = syms.length ? syms : Object.keys(p);
+    const grpList = GROUPS[st.group || "ALL"] ? allSyms.filter((s) => GROUPS[st.group].includes(s) || !!(st.custom && st.custom[s])) : allSyms;
+    const syms = grpList.filter((s) => !q || s.includes(q));
+    const list = syms.length ? syms : (grpList.length ? grpList : allSyms);
 
     const fVal = el("selFromTok").value;
     const tVal = el("selToTok").value;
@@ -782,17 +963,18 @@ button:active { transform: scale(0.98); }
 
     el("selFromTok").innerHTML = list.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
     el("selToTok").innerHTML = list.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
-    el("selTradePair").innerHTML = Object.keys(p).filter((s) => s !== "USDT").map((s) => '<option value="' + s + '">' + s + '/USDT</option>').join("");
-    el("selXferTok").innerHTML = Object.keys(p).map((s) => '<option value="' + s + '">' + s + '</option>').join("");
+    el("selTradePair").innerHTML = allSyms.filter((s) => s !== "USDT").map((s) => '<option value="' + s + '">' + s + '/USDT</option>').join("");
+    el("selXferTok").innerHTML = allSyms.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
 
     el("selFromTok").value = (fVal && list.includes(fVal)) ? fVal : list[0];
     el("selToTok").value = (tVal && list.includes(tVal)) ? tVal : (list.includes("CAKE") ? "CAKE" : list[0]);
-    el("selTradePair").value = (trVal && p[trVal]) ? trVal : "BNB";
+    el("selTradePair").value = (trVal && p[trVal] && trVal !== "USDT") ? trVal : "BNB";
     el("selXferTok").value = (xfVal && p[xfVal]) ? xfVal : "USDT";
   }
 
   function render(){
     try {
+      applyPhonePrefs();
       syncSelects();
       const p = allPrices();
       const f = el("selFromTok").value || "BNB";
@@ -812,40 +994,105 @@ button:active { transform: scale(0.98); }
       el("txtToUsd").textContent = "~" + (out * pxTo).toFixed(2) + " USD";
       el("txtQuoteInfo").textContent = st.mode === "twap" ? ("Chia " + parts + " đợt") : (st.mode === "limit" ? "Lệnh chờ khớp" : "Phí ~0.25%");
       el("btnMainSwap").textContent =
-        st.mode === "twap" ? ("Chạy TWAP " + parts + " đợt (" + st.slip + "%)") :
+        st.mode === "twap" ? ("Tạo TWAP " + parts + " đợt (" + st.slip + "%)") :
         st.mode === "limit" ? ("Đặt lệnh giới hạn @" + pxFrom) :
         ("Hoán đổi (Trượt " + st.slip + "%)");
 
+      const cKeys = Object.keys(st.custom || {});
+      el("customCoinRows").innerHTML = cKeys.length ? cKeys.map((k) =>
+        '<div class="row-item"><div><strong>' + k + '</strong> <span class="pill-tag">$' + st.custom[k].price + '</span>' + (st.custom[k].addr ? '<div style="font-size:10px;color:#64748b;word-break:break-all;">' + st.custom[k].addr + '</div>' : '') + '</div><button class="btn-sell" data-del-custom="' + k + '" type="button">Xóa</button></div>'
+      ).join("") : "";
+
+      document.querySelectorAll("[data-del-custom]").forEach((b) => {
+        b.onclick = () => {
+          vibrateTap();
+          const sym = b.dataset.delCustom;
+          delete st.custom[sym];
+          saveVault(st);
+          render();
+          setMsg("Đã xóa coin tùy chỉnh " + sym);
+        };
+      });
+
       const limList = st.limitOrders || [];
-      el("limitOrderRows").innerHTML = limList.length ? limList.map((o, idx) =>
-        '<div class="row-item"><div><strong>' + o.amt + ' ' + o.from + ' → ' + o.to + '</strong><div style="color:#64748b;">Giá đặt: $' + o.px + '</div></div><button class="btn-sell" data-cancel-lim="' + idx + '" type="button">Hủy</button></div>'
-      ).join("") : '<div style="font-size:12px;color:#64748b;">Chưa có lệnh giới hạn đang chờ.</div>';
+      el("limitOrderRows").innerHTML = limList.length ? limList.map((o, idx) => {
+        const isTwap = o.type === "twap";
+        const badge = isTwap
+          ? ('<span class="pill-tag pill-warn">TWAP ' + o.doneParts + '/' + o.totalParts + '</span>')
+          : '<span class="pill-tag">Giới hạn @$' + o.px + '</span>';
+        const actBtn = isTwap
+          ? '<button class="btn-buy" data-step-twap="' + idx + '" type="button">Chạy 1 đợt</button>'
+          : '<button class="btn-buy" data-fill-lim="' + idx + '" type="button">Khớp</button>';
+        return '<div class="row-item"><div><strong>' + o.amt.toFixed(4) + ' ' + o.from + ' → ' + o.to + '</strong> ' + badge + '<div style="color:#64748b;font-size:11px;">Còn lại: ' + o.remAmt.toFixed(4) + ' ' + o.from + '</div></div><div style="display:flex;gap:5px;">' + actBtn + '<button class="btn-sell" data-cancel-lim="' + idx + '" type="button">Hủy</button></div></div>';
+      }).join("") : '<div style="font-size:12px;color:#64748b;">Chưa có lệnh giới hạn hoặc TWAP đang chờ.</div>';
+
+      document.querySelectorAll("[data-fill-lim]").forEach((b) => {
+        b.onclick = () => {
+          vibrateTap();
+          const i = parseInt(b.dataset.fillLim, 10);
+          const ord = st.limitOrders[i];
+          if(!ord) return;
+          const got = ((ord.remAmt * ord.px) / (p[ord.to] || 1)) * (1 - st.slip / 100) * 0.9975;
+          st.bal[ord.to] = (st.bal[ord.to] || 0) + got;
+          st.limitOrders.splice(i, 1);
+          pushLog("Khớp lệnh giới hạn +" + got.toFixed(4) + " " + ord.to + " @$" + ord.px);
+          render();
+          setMsg("Đã khớp lệnh giới hạn nhận +" + got.toFixed(4) + " " + ord.to);
+        };
+      });
+
+      document.querySelectorAll("[data-step-twap]").forEach((b) => {
+        b.onclick = () => {
+          vibrateTap();
+          const i = parseInt(b.dataset.stepTwap, 10);
+          const ord = st.limitOrders[i];
+          if(!ord || ord.type !== "twap") return;
+          const leftSteps = Math.max(1, ord.totalParts - ord.doneParts);
+          const chunk = ord.remAmt / leftSteps;
+          const got = ((chunk * (p[ord.from] || 1)) / (p[ord.to] || 1)) * (1 - st.slip / 100) * 0.9975;
+          ord.remAmt = Math.max(0, ord.remAmt - chunk);
+          ord.doneParts += 1;
+          st.bal[ord.to] = (st.bal[ord.to] || 0) + got;
+          pushLog("TWAP đợt " + ord.doneParts + "/" + ord.totalParts + ": +" + got.toFixed(4) + " " + ord.to);
+          if(ord.doneParts >= ord.totalParts || ord.remAmt <= 1e-8){
+            st.limitOrders.splice(i, 1);
+          }
+          render();
+          setMsg("Đã chạy xong đợt TWAP nhận +" + got.toFixed(4) + " " + ord.to);
+        };
+      });
 
       document.querySelectorAll("[data-cancel-lim]").forEach((b) => {
         b.onclick = () => {
+          vibrateTap();
           const i = parseInt(b.dataset.cancelLim, 10);
           const ord = st.limitOrders[i];
           if(!ord) return;
-          st.bal[ord.from] = (st.bal[ord.from] || 0) + ord.amt;
+          st.bal[ord.from] = (st.bal[ord.from] || 0) + ord.remAmt;
           st.limitOrders.splice(i, 1);
-          pushLog("Hủy lệnh giới hạn " + ord.amt + " " + ord.from);
+          pushLog("Hủy lệnh " + ord.remAmt.toFixed(4) + " " + ord.from);
           render();
-          setMsg("Đã hủy lệnh giới hạn và hoàn số dư.");
+          setMsg("Đã hủy lệnh và hoàn phần số dư chưa khớp.");
         };
       });
 
       const trSym = el("selTradePair").value || "BNB";
       const trPx = p[trSym] || 1;
       el("txtTradePx").textContent = "$" + trPx.toFixed(2);
-      el("txtTradeUsdt").textContent = (st.bal.USDT || 0).toFixed(2) + " USDT";
+      el("txtTradeUsdt").textContent = (st.bal.USDT || 0).toFixed(2) + " USDT · " + (st.bal[trSym] || 0).toFixed(4) + " " + trSym;
       el("txtStockUsdt").textContent = (st.bal.USDT || 0).toFixed(2) + " USDT";
+      drawMiniChart(trSym, trPx);
 
       el("orderBookRows").innerHTML =
-        '<div class="row-item"><span style="color:#dc2626;">Bán (Ask)</span><strong>$' + (trPx * 1.004).toFixed(2) + '</strong><span class="pill-tag">12.5 ' + trSym + '</span></div>' +
-        '<div class="row-item"><span style="color:#16a34a;">Mua (Bid)</span><strong>$' + (trPx * 0.996).toFixed(2) + '</strong><span class="pill-tag">24.8 ' + trSym + '</span></div>';
+        '<div class="row-item"><span style="color:#dc2626;">Bán Ask 2</span><strong>$' + (trPx * 1.008).toFixed(2) + '</strong><span class="pill-tag">38.0 ' + trSym + '</span></div>' +
+        '<div class="row-item"><span style="color:#dc2626;">Bán Ask 1</span><strong>$' + (trPx * 1.003).toFixed(2) + '</strong><span class="pill-tag">14.2 ' + trSym + '</span></div>' +
+        '<div class="row-item"><span style="color:#16a34a;">Mua Bid 1</span><strong>$' + (trPx * 0.997).toFixed(2) + '</strong><span class="pill-tag pill-ok">19.6 ' + trSym + '</span></div>' +
+        '<div class="row-item"><span style="color:#16a34a;">Mua Bid 2</span><strong>$' + (trPx * 0.992).toFixed(2) + '</strong><span class="pill-tag pill-ok">45.0 ' + trSym + '</span></div>';
 
-      el("marketRows").innerHTML = Object.keys(p).map((s) =>
-        '<div class="row-item"><div><strong>' + s + '/USDT</strong><div style="font-size:11px;color:#64748b;">Số dư: ' + (st.bal[s] || 0).toFixed(4) + '</div></div><strong>$' + p[s] + '</strong></div>'
+      const qSearch = (el("inpSearchCoin").value || "").trim().toUpperCase();
+      const mSyms = Object.keys(p).filter((s) => !qSearch || s.includes(qSearch));
+      el("marketRows").innerHTML = (mSyms.length ? mSyms : Object.keys(p)).map((s) =>
+        '<div class="row-item"><div><strong>' + s + '/USDT</strong><div style="font-size:11px;color:#64748b;">Số dư: ' + (st.bal[s] || 0).toFixed(4) + '</div></div><strong>$' + Number(p[s]).toFixed(2) + '</strong></div>'
       ).join("");
 
       const stUsd = parseFloat(el("inpStockUsd").value) || 100;
@@ -855,6 +1102,7 @@ button:active { transform: scale(0.98); }
 
       document.querySelectorAll("[data-st-buy]").forEach((btn) => {
         btn.onclick = () => {
+          vibrateTap();
           const sym = btn.dataset.stBuy;
           const px = p[sym] || 1;
           const usd = parseFloat(el("inpStockUsd").value) || 0;
@@ -870,6 +1118,7 @@ button:active { transform: scale(0.98); }
 
       document.querySelectorAll("[data-st-sell]").forEach((btn) => {
         btn.onclick = () => {
+          vibrateTap();
           const sym = btn.dataset.stSell;
           const px = p[sym] || 1;
           const usd = parseFloat(el("inpStockUsd").value) || 0;
@@ -890,11 +1139,12 @@ button:active { transform: scale(0.98); }
 
       const earnList = st.earnPositions || [];
       el("earnPosRows").innerHTML = earnList.length ? earnList.map((ep, idx) =>
-        '<div class="row-item"><div><strong>' + ep.usdt + ' USDT</strong> <span class="pill-tag">+' + ep.reward.toFixed(2) + ' CAKE</span><div style="font-size:11px;color:#64748b;">' + ep.label + '</div></div><button class="btn-buy" data-claim-earn="' + idx + '" type="button">Nhận & Rút</button></div>'
+        '<div class="row-item"><div><strong>' + ep.usdt + ' USDT</strong> <span class="pill-tag pill-ok">+' + ep.reward.toFixed(2) + ' CAKE</span><div style="font-size:11px;color:#64748b;">' + ep.label + '</div></div><button class="btn-buy" data-claim-earn="' + idx + '" type="button">Nhận & Rút</button></div>'
       ).join("") : '<div style="font-size:12px;color:#64748b;">Chưa có gói Earn đang chạy.</div>';
 
       document.querySelectorAll("[data-claim-earn]").forEach((b) => {
         b.onclick = () => {
+          vibrateTap();
           const i = parseInt(b.dataset.claimEarn, 10);
           const ep = st.earnPositions[i];
           if(!ep) return;
@@ -921,8 +1171,9 @@ button:active { transform: scale(0.98); }
       el("devInfoRows").innerHTML =
         '<div><strong>Tài khoản:</strong> ' + st.acctName + '</div>' +
         '<div><strong>Mã máy:</strong> ' + DEV + '</div>' +
+        (st.extAddr ? '<div><strong>Ví Web3 kết nối:</strong> <span style="word-break:break-all;">' + st.extAddr + '</span></div>' : '') +
         '<div><strong>RPC:</strong> <span style="word-break:break-all;">' + (st.rpc || DEFAULT_RPC) + '</span></div>' +
-        '<div><strong>Địa chỉ ví:</strong> <span style="word-break:break-all;">' + st.addr + '</span></div>';
+        '<div><strong>Địa chỉ ví nội bộ:</strong> <span style="word-break:break-all;">' + st.addr + '</span></div>';
     } catch(e){
       setMsg("Đã khôi phục hiển thị an toàn.");
     }
@@ -930,11 +1181,26 @@ button:active { transform: scale(0.98); }
 
   function switchSec(target){
     if(!target) return;
+    vibrateTap();
     document.querySelectorAll(".sec-page").forEach((s) => s.classList.toggle("hidden", s.id !== "sec-" + target));
     document.querySelectorAll(".bottom-nav .b-tab").forEach((b) => b.classList.toggle("active", b.dataset.sec === target));
     render();
     setMsg("Đang mở mục: " + target);
   }
+
+  function togglePhonePref(key, label){
+    vibrateTap();
+    st.phone = Object.assign({ largeUi: false, lockQp: false, compactMsg: false, vibrate: false }, st.phone || {});
+    st.phone[key] = !st.phone[key];
+    saveVault(st);
+    render();
+    setMsg(label + ": " + (st.phone[key] ? "Bật" : "Tắt"));
+  }
+
+  el("btnSetLargeUi").onclick = () => togglePhonePref("largeUi", "Nút lớn & chữ dễ bấm");
+  el("btnSetLockQp").onclick = () => togglePhonePref("lockQp", "Giữ gọn hàng cặp coin");
+  el("btnSetCompactMsg").onclick = () => togglePhonePref("compactMsg", "Ẩn thanh trạng thái");
+  el("btnSetVibrate").onclick = () => togglePhonePref("vibrate", "Rung nhẹ khi bấm nút");
 
   document.querySelectorAll(".bottom-nav .b-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchSec(btn.dataset.sec));
@@ -942,6 +1208,7 @@ button:active { transform: scale(0.98); }
 
   document.querySelectorAll(".pct-b").forEach((btn) => {
     btn.onclick = () => {
+      vibrateTap();
       const f = el("selFromTok").value || "BNB";
       const bal = st.bal[f] || 0;
       const pct = parseFloat(btn.dataset.pct) || 0;
@@ -952,6 +1219,7 @@ button:active { transform: scale(0.98); }
 
   document.querySelectorAll(".mode-t").forEach((btn) => {
     btn.onclick = () => {
+      vibrateTap();
       st.mode = btn.dataset.mode;
       document.querySelectorAll(".mode-t").forEach((b) => b.classList.toggle("active", b === btn));
       saveVault(st);
@@ -962,6 +1230,7 @@ button:active { transform: scale(0.98); }
 
   document.querySelectorAll(".slip-b[data-slip]").forEach((btn) => {
     btn.onclick = () => {
+      vibrateTap();
       st.slip = parseFloat(btn.dataset.slip);
       el("inpCustomSlip").value = "";
       document.querySelectorAll(".slip-b[data-slip]").forEach((b) => b.classList.toggle("active", b === btn));
@@ -983,15 +1252,20 @@ button:active { transform: scale(0.98); }
 
   document.querySelectorAll(".qp-item").forEach((btn) => {
     btn.onclick = () => {
-      const sym = btn.dataset.qp;
-      if(allPrices()[sym]) el("selToTok").value = sym;
+      vibrateTap();
+      st.group = btn.dataset.qp || "ALL";
+      const sym = btn.dataset.sel;
       document.querySelectorAll(".qp-item").forEach((b) => b.classList.toggle("active", b === btn));
+      saveVault(st);
       render();
-      setMsg("Đã chọn cặp nhanh: " + sym);
+      if(sym && allPrices()[sym]) el("selToTok").value = sym;
+      render();
+      setMsg("Nhóm hiển thị: " + btn.textContent.trim());
     };
   });
 
   el("btnFlipTok").onclick = () => {
+    vibrateTap();
     const tmp = el("selFromTok").value;
     el("selFromTok").value = el("selToTok").value;
     el("selToTok").value = tmp;
@@ -1009,7 +1283,49 @@ button:active { transform: scale(0.98); }
   el("inpEarnVal").oninput = render;
   el("selEarnPlan").onchange = render;
 
+  el("btnTickMarket").onclick = () => {
+    vibrateTap();
+    const p = allPrices();
+    Object.keys(p).forEach((s) => {
+      if(s === "USDT") return;
+      const cur = Number(p[s]) || 1;
+      const delta = 1 + ((Math.sin(Date.now() / 137 + s.charCodeAt(0)) * 0.015));
+      const nextPx = Math.max(0.01, Number((cur * delta).toFixed(4)));
+      st.prices[s] = nextPx;
+      recordPricePoint(s, nextPx);
+    });
+    saveVault(st);
+    render();
+    setMsg("Đã cập nhật biến động giá thị trường.");
+  };
+
+  el("btnFillDueLimits").onclick = () => {
+    vibrateTap();
+    const p = allPrices();
+    const limitsOnly = (st.limitOrders || []).filter((o) => o.type !== "twap");
+    if(!limitsOnly.length){ setMsg("Không có lệnh giới hạn nào đang chờ."); return; }
+    let filled = 0;
+    const keep = [];
+    (st.limitOrders || []).forEach((o) => {
+      if(o.type === "twap"){ keep.push(o); return; }
+      const curPx = p[o.from] || 1;
+      if(curPx >= o.px * 0.98){
+        const got = ((o.remAmt * o.px) / (p[o.to] || 1)) * (1 - st.slip / 100) * 0.9975;
+        st.bal[o.to] = (st.bal[o.to] || 0) + got;
+        pushLog("Khớp lệnh giới hạn +" + got.toFixed(4) + " " + o.to + " @$" + o.px);
+        filled += 1;
+      } else {
+        keep.push(o);
+      }
+    });
+    st.limitOrders = keep;
+    saveVault(st);
+    render();
+    setMsg("Đã khớp " + filled + " lệnh giới hạn.");
+  };
+
   el("btnMainSwap").onclick = () => {
+    vibrateTap();
     const p = allPrices();
     const f = el("selFromTok").value;
     const t = el("selToTok").value;
@@ -1020,23 +1336,33 @@ button:active { transform: scale(0.98); }
     if(st.mode === "limit"){
       const limPx = parseFloat(el("inpLimitPrice").value) || p[f] || 1;
       st.bal[f] -= amt;
-      st.limitOrders.unshift({ from: f, to: t, amt, px: limPx });
+      st.limitOrders.unshift({ type: "limit", from: f, to: t, amt, remAmt: amt, px: limPx });
       pushLog("Đặt lệnh giới hạn " + amt + " " + f + " → " + t + " @" + limPx);
       render();
       setMsg("Đã đưa lệnh giới hạn vào danh sách chờ.");
       return;
     }
 
-    const parts = st.mode === "twap" ? Math.max(2, Math.min(20, parseInt(el("inpTwapParts").value, 10) || 4)) : 1;
+    if(st.mode === "twap"){
+      const parts = Math.max(2, Math.min(20, parseInt(el("inpTwapParts").value, 10) || 4));
+      st.bal[f] -= amt;
+      st.limitOrders.unshift({ type: "twap", from: f, to: t, amt, remAmt: amt, totalParts: parts, doneParts: 0 });
+      pushLog("Tạo lệnh TWAP " + parts + " đợt cho " + amt + " " + f + " → " + t);
+      render();
+      setMsg("Đã tạo TWAP " + parts + " đợt. Bấm Chạy 1 đợt để khớp từng phần.");
+      return;
+    }
+
     const out = ((amt * (p[f] || 1)) / (p[t] || 1)) * (1 - st.slip / 100) * 0.9975;
     st.bal[f] -= amt;
     st.bal[t] = (st.bal[t] || 0) + out;
-    pushLog((st.mode === "twap" ? ("TWAP " + parts + " đợt: ") : "Hoán đổi ") + amt + " " + f + " -> " + out.toFixed(4) + " " + t);
+    pushLog("Hoán đổi " + amt + " " + f + " -> " + out.toFixed(4) + " " + t);
     render();
     setMsg("Hoàn tất nhận +" + out.toFixed(4) + " " + t);
   };
 
   function runSpot(side){
+    vibrateTap();
     const p = allPrices();
     const sym = el("selTradePair").value || "BNB";
     const px = p[sym] || 1;
@@ -1068,12 +1394,14 @@ button:active { transform: scale(0.98); }
   el("btnSpotSell").onclick = () => runSpot("sell");
 
   el("btnQuickAdd").onclick = () => {
+    vibrateTap();
     const sym = (el("inpQuickSym").value || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "");
     const px = parseFloat(el("inpQuickPx").value) || 0;
     const addr = (el("inpQuickAddr").value || "").trim();
     if(!sym || px <= 0){ setMsg("Nhập mã coin và giá USD > 0."); return; }
     st.custom[sym] = { price: px, addr };
     st.bal[sym] = st.bal[sym] || 0;
+    recordPricePoint(sym, px);
     el("selToTok").value = sym;
     el("inpQuickSym").value = "";
     el("inpQuickPx").value = "";
@@ -1084,14 +1412,21 @@ button:active { transform: scale(0.98); }
   };
 
   el("btnConnectWallet").onclick = () => {
+    vibrateTap();
     el("modalTitle").textContent = "Ví & Tài Khoản Riêng";
     el("walletModalBody").innerHTML =
       '<div><strong>Tài khoản riêng:</strong> ' + st.acctName + '</div>' +
-      '<div><strong>Địa chỉ:</strong> <span style="word-break:break-all;">' + st.addr + '</span></div>' +
-      '<div style="margin-top:10px;"><button class="connect-btn" id="btnAddDemoFunds" type="button">Cấp thêm 10 BNB & 1000 USDT</button></div>';
+      '<div><strong>Địa chỉ nội bộ:</strong> <span style="word-break:break-all;">' + st.addr + '</span></div>' +
+      (st.extAddr ? '<div style="margin-top:4px;"><strong>Ví Web3:</strong> <span style="word-break:break-all;">' + st.extAddr + '</span></div>' : '') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">' +
+        '<button class="connect-btn" id="btnAddDemoFunds" type="button">Cấp +10 BNB & +1000 USDT</button>' +
+        '<button class="btn-secondary" id="btnTryInjectedWallet" type="button">Nối ví Web3 trình duyệt</button>' +
+      '</div>';
     el("walletModal").classList.add("open");
+
     const b = el("btnAddDemoFunds");
     if(b) b.onclick = () => {
+      vibrateTap();
       st.bal.BNB = (st.bal.BNB || 0) + 10;
       st.bal.USDT = (st.bal.USDT || 0) + 1000;
       pushLog("Nạp +10 BNB & +1000 USDT");
@@ -1099,9 +1434,30 @@ button:active { transform: scale(0.98); }
       render();
       setMsg("Đã cấp +10 BNB & +1000 USDT");
     };
+
+    const w = el("btnTryInjectedWallet");
+    if(w) w.onclick = async () => {
+      vibrateTap();
+      if(window.ethereum && typeof window.ethereum.request === "function"){
+        try {
+          const accs = await window.ethereum.request({ method: "eth_requestAccounts" });
+          if(accs && accs[0]){
+            st.extAddr = accs[0];
+            saveVault(st);
+            pushLog("Kết nối ví Web3: " + accs[0].slice(0, 10) + "...");
+            el("walletModal").classList.remove("open");
+            render();
+            setMsg("Đã nối ví Web3: " + accs[0].slice(0, 10) + "...");
+            return;
+          }
+        } catch(e){}
+      }
+      setMsg("Trình duyệt hiện tại không có ví Web3 injected; vẫn dùng ví riêng của thiết bị.");
+    };
   };
 
   el("btnRpcGear").onclick = () => {
+    vibrateTap();
     el("modalTitle").textContent = "Cấu Hình RPC";
     el("walletModalBody").innerHTML =
       '<div style="margin-bottom:8px;"><strong>Mạng:</strong> BNB Smart Chain</div>' +
@@ -1110,6 +1466,7 @@ button:active { transform: scale(0.98); }
     el("walletModal").classList.add("open");
     const b = el("btnSaveRpc");
     if(b) b.onclick = () => {
+      vibrateTap();
       const u = (el("inpRpcUrl").value || "").trim();
       if(u) { st.rpc = u; saveVault(st); pushLog("Cập nhật RPC: " + u); }
       el("walletModal").classList.remove("open");
@@ -1119,9 +1476,34 @@ button:active { transform: scale(0.98); }
   };
 
   el("btnCloseWalletM").onclick = () => el("walletModal").classList.remove("open");
-  el("btnTopUpDemo").onclick = () => { st.bal.USDT = (st.bal.USDT || 0) + 1000; pushLog("Nạp +1000 USDT"); render(); setMsg("Đã nạp +1000 USDT"); };
+  el("btnTopUpDemo").onclick = () => { vibrateTap(); st.bal.USDT = (st.bal.USDT || 0) + 1000; pushLog("Nạp +1000 USDT"); render(); setMsg("Đã nạp +1000 USDT"); };
+
+  el("btnDepositTok").onclick = () => {
+    vibrateTap();
+    const tok = el("selXferTok").value || "USDT";
+    const amt = parseFloat(el("inpXferAmt").value) || 0;
+    if(amt <= 0){ setMsg("Nhập số lượng > 0 để nạp."); return; }
+    st.bal[tok] = (st.bal[tok] || 0) + amt;
+    el("inpXferAmt").value = "";
+    pushLog("Nạp +" + amt + " " + tok);
+    render();
+    setMsg("Đã nạp +" + amt + " " + tok);
+  };
+
+  el("btnWithdrawTok").onclick = () => {
+    vibrateTap();
+    const tok = el("selXferTok").value || "USDT";
+    const amt = parseFloat(el("inpXferAmt").value) || 0;
+    if(amt <= 0 || (st.bal[tok] || 0) < amt){ setMsg("Số dư " + tok + " không đủ để rút."); return; }
+    st.bal[tok] -= amt;
+    el("inpXferAmt").value = "";
+    pushLog("Rút -" + amt + " " + tok);
+    render();
+    setMsg("Đã rút -" + amt + " " + tok);
+  };
 
   el("btnRunEarn").onclick = () => {
+    vibrateTap();
     const v = parseFloat(el("inpEarnVal").value) || 0;
     const rate = parseFloat(el("selEarnPlan").value) || 0.05;
     const label = el("selEarnPlan").options[el("selEarnPlan").selectedIndex].text;
@@ -1134,6 +1516,7 @@ button:active { transform: scale(0.98); }
   };
 
   el("btnXferSend").onclick = () => {
+    vibrateTap();
     const tok = el("selXferTok").value || "USDT";
     const amt = parseFloat(el("inpXferAmt").value) || 0;
     const toAddr = (el("inpXferTo").value || "").trim() || "0x0000...Demo";
@@ -1146,13 +1529,34 @@ button:active { transform: scale(0.98); }
   };
 
   el("btnClearLogs").onclick = () => {
+    vibrateTap();
     st.logs = [];
     saveVault(st);
     render();
     setMsg("Đã xóa lịch sử giao dịch.");
   };
 
+  el("btnExportJson").onclick = () => {
+    vibrateTap();
+    el("txtBackupJson").value = JSON.stringify(st);
+    setMsg("Đã xuất dữ liệu ví ra khung JSON.");
+  };
+
+  el("btnImportJson").onclick = () => {
+    vibrateTap();
+    try {
+      const parsed = JSON.parse((el("txtBackupJson").value || "").trim());
+      if(!parsed || !parsed.bal){ setMsg("Mã JSON không hợp lệ."); return; }
+      saveVault(Object.assign(freshVault(), parsed));
+      render();
+      setMsg("Đã khôi phục dữ liệu ví từ JSON.");
+    } catch(e){
+      setMsg("Không đọc được mã JSON đã dán.");
+    }
+  };
+
   el("btnRenameAcct").onclick = () => {
+    vibrateTap();
     const name = (el("inpRenameAcct").value || "").trim();
     if(!name){ setMsg("Nhập tên ví mới trước khi đổi."); return; }
     st.acctName = name;
@@ -1163,12 +1567,14 @@ button:active { transform: scale(0.98); }
   };
 
   el("btnNewIsolatedAcct").onclick = () => {
+    vibrateTap();
     saveVault(freshVault());
     render();
     setMsg("Đã tạo tài khoản mới cho máy");
   };
 
   el("btnWipeLocalData").onclick = () => {
+    vibrateTap();
     try {
       Object.keys(localStorage).forEach((k) => {
         if(k.startsWith("apexdex_")) localStorage.removeItem(k);

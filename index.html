@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0ea5e9">
+<title>ApexDex & BSC Wallet</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0;
+  padding: 0 0 96px 0;
+  font-family: system-ui, -apple-system, Roboto, sans-serif;
+  color: #1e293b;
+  background: linear-gradient(180deg, #eaf6ff 0%, #f5f8fc 52%, #eef4ff 100%);
+  min-height: 100vh;
+}
+button, input, select { font-family: inherit; touch-action: manipulation; }
+button:active { transform: scale(0.98); }
+
+.app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 10px 14px;
+}
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.brand-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.logo-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fb923c, #ef4444);
+  color: #fff;
+  font-weight: 900;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.brand-name { font-size: 17px; font-weight: 900; color: #0f172a; }
+.gear-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  font-size: 15px;
+  cursor: pointer;
+}
+.search-pill {
+  flex: 1;
+  max-width: 155px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+}
+.connect-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 13px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(90deg, #06b6d4, #0ea5e9);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.quick-pairs {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 9px 14px 2px;
+  scrollbar-width: none;
+  font-size: 11px;
+  font-weight: 800;
+  color: #334155;
+}
+.quick-pairs::-webkit-scrollbar { display: none; }
+.qp-item {
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  white-space: nowrap;
+  cursor: pointer;
+  color: #334155;
+}
+.qp-item.active { color: #0284c7; border-bottom: 2px solid #0284c7; }
+.qp-badge { color: #16a34a; font-weight: 900; }
+
+.wrap { max-width: 540px; margin: 0 auto; padding: 14px; }
+.swap-card {
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+  margin-bottom: 14px;
+}
+.mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.mode-t {
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 8px;
+  font-size: 13px;
+  font-weight: 800;
+  background: #f1f5f9;
+  color: #475569;
+  cursor: pointer;
+}
+.mode-t.active {
+  background: #7c3aed;
+  color: #ffffff;
+}
+
+.box-slot {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.slot-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 8px;
+}
+.slot-body {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.amt-big {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-size: 26px;
+  font-weight: 900;
+  color: #0f172a;
+  padding: 2px 0;
+}
+.amt-big:focus { outline: none; }
+.tok-sel {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  min-width: 96px;
+}
+.usd-sub { font-size: 12px; color: #64748b; font-weight: 700; margin-top: 4px; }
+
+.flip-wrap { display: flex; justify-content: center; margin: -18px 0 -8px; position: relative; z-index: 5; }
+.flip-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+}
+
+.meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.slip-group { display: flex; gap: 6px; align-items: center; }
+.slip-b {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #0284c7;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.slip-b.active { background: #e0f2fe; border-color: #0284c7; }
+.slip-in {
+  width: 48px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+.ttl-in {
+  width: 66px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 5px 8px;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.cta-swap {
+  width: 100%;
+  border: 0;
+  border-radius: 16px;
+  padding: 14px;
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+  background: linear-gradient(90deg, #06b6d4, #0284c7);
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(2, 132, 199, 0.25);
+}
+
+.quick-add-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+.qa-title { font-size: 13px; font-weight: 800; color: #1e293b; margin-bottom: 10px; }
+.qa-row { display: grid; grid-template-columns: 1.2fr 0.9fr auto; gap: 8px; margin-bottom: 8px; }
+.qa-in {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  border-radius: 11px;
+  padding: 9px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  width: 100%;
+}
+.qa-add {
+  border: 1px solid #7dd3fc;
+  background: #f0f9ff;
+  color: #0284c7;
+  border-radius: 11px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+.row-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+.row-item:last-child { border-bottom: 0; }
+.hidden { display: none; }
+
+.bottom-nav {
+  min-height: 64px;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  padding: 8px 4px 22px;
+}
+.b-tab {
+  position: relative;
+  z-index: 45;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  cursor: pointer;
+}
+.b-tab.active { color: #0284c7; font-weight: 900; }
+.swap-orb {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #f59e0b, #ef4444);
+  color: #fde047;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -18px;
+  box-shadow: 0 8px 18px rgba(124, 58, 237, 0.35);
+}
+
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(15, 23, 42, 0.55);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+.modal-bg.open { display: flex; }
+.modal-card {
+  width: 100%;
+  max-width: 390px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 16px;
+}
+</style>
+</head>
+<body>
+
+<header class="app-bar">
+  <div class="brand-row">
+    <div class="brand-left">
+      <div class="logo-dot">A</div>
+      <span class="brand-name">ApexDex</span>
+      <button class="gear-btn" id="btnRpcGear" type="button" title="RPC">⚙</button>
+    </div>
+    <input class="search-pill" id="inpSearchCoin" type="text" placeholder="Coin/Mã">
+    <button class="connect-btn" id="btnConnectWallet" type="button">Kết nối Ví</button>
+  </div>
+  <div class="quick-pairs">
+    <button class="qp-item active" data-qp="BNB" type="button">🔥 NỔI BẬT</button>
+    <button class="qp-item" data-qp="BNB" type="button">BNB/USDT <span class="qp-badge">BSC</span></button>
+    <button class="qp-item" data-qp="SOL" type="button">BTCB/SOL/TON <span style="color:#0284c7">TECH</span></button>
+    <button class="qp-item" data-qp="CAKE" type="button">NVDA/AAPL/CAKE</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="sec-swap" class="sec-page">
+    <div class="swap-card">
+      <div class="mode-tabs">
+        <button class="mode-t active" data-mode="swap" type="button">Hoán đổi</button>
+        <button class="mode-t" data-mode="twap" type="button">TWAP</button>
+        <button class="mode-t" data-mode="limit" type="button">Giới hạn</button>
+      </div>
+
+      <div class="box-slot hidden" id="limitPriceBox">
+        <div class="slot-head">
+          <span>Giá mục tiêu (USD)</span>
+          <span>Giới hạn</span>
+        </div>
+        <div class="slot-body">
+          <input class="amt-big" id="inpLimitPrice" type="number" step="any" value="600.00">
+        </div>
+      </div>
+
+      <div class="box-slot">
+        <div class="slot-head">
+          <span>Từ BNB Chain</span>
+          <span id="txtFromBal">Số dư: 0.0000 BNB</span>
+        </div>
+        <div class="slot-body">
+          <input class="amt-big" id="inpFromAmt" type="number" min="0" step="any" value="0" placeholder="0">
+          <select class="tok-sel" id="selFromTok"></select>
+        </div>
+        <div class="usd-sub" id="txtFromUsd">~0.00 USD</div>
+      </div>
+
+      <div class="flip-wrap">
+        <button class="flip-btn" id="btnFlipTok" type="button">↓</button>
+      </div>
+
+      <div class="box-slot">
+        <div class="slot-head">
+          <span>Đến BNB Chain</span>
+          <span>Ước tính nhận</span>
+        </div>
+        <div class="slot-body">
+          <input class="amt-big" id="inpToAmt" type="text" readonly value="0">
+          <select class="tok-sel" id="selToTok"></select>
+        </div>
+        <div class="usd-sub" id="txtToUsd">~0.00 USD</div>
+      </div>
+
+      <div class="meta-row">
+        <span style="color:#0284c7;">Trượt giá</span>
+        <div class="slip-group">
+          <button class="slip-b active" data-slip="0.5" type="button">0.5%</button>
+          <button class="slip-b" data-slip="1.0" type="button">1.0%</button>
+          <button class="slip-b" data-slip="2.0" type="button">2.0%</button>
+          <input class="slip-in" id="inpCustomSlip" type="number" step="0.1" placeholder="%">
+        </div>
+      </div>
+
+      <div class="meta-row">
+        <span style="color:#64748b;">Thời hạn lệnh (phút)</span>
+        <input class="ttl-in" id="inpTtlMin" type="number" min="1" value="20">
+      </div>
+
+      <button class="cta-swap" id="btnMainSwap" type="button">Hoán đổi (Trượt 0.5%)</button>
+    </div>
+
+    <div class="quick-add-box">
+      <div class="qa-title">Thêm nhanh coin công nghệ / contract BEP-20</div>
+      <div class="qa-row">
+        <input class="qa-in" id="inpQuickSym" type="text" placeholder="Mã (VD: SUI)">
+        <input class="qa-in" id="inpQuickPx" type="number" step="any" placeholder="Giá USD">
+        <button class="qa-add" id="btnQuickAdd" type="button">Thêm</button>
+      </div>
+      <input class="qa-in" id="inpQuickAddr" type="text" placeholder="Contract BEP-20 tùy chọn (0x... để đọc số dư)">
+    </div>
+  </section>
+
+  <section id="sec-trade" class="sec-page hidden">
+    <div class="panel">
+      <h3 style="margin:0 0 10px;">Thị Trường Coin</h3>
+      <div id="marketRows"></div>
+    </div>
+  </section>
+
+  <section id="sec-stocks" class="sec-page hidden">
+    <div class="panel">
+      <h3 style="margin:0 0 10px;">Chứng Khoán Tokenized</h3>
+      <div id="stockRows"></div>
+    </div>
+  </section>
+
+  <section id="sec-earn" class="sec-page hidden">
+    <div class="panel">
+      <h3 style="margin:0 0 8px;">Kiếm Thưởng (Earn)</h3>
+      <p style="font-size:13px;color:#475569;margin:0 0 10px;">Gửi USDT nhận thưởng CAKE/APEX vào tài khoản riêng của thiết bị.</p>
+      <div class="qa-row" style="grid-template-columns:1fr auto;">
+        <input class="qa-in" id="inpEarnVal" type="number" min="1" value="100">
+        <button class="connect-btn" id="btnRunEarn" type="button">Gửi Earn</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-portfolio" class="sec-page hidden">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="margin:0;">Danh Mục Tài Sản</h3>
+        <button class="slip-b" id="btnTopUpDemo" type="button">+1000 USDT</button>
+      </div>
+      <div id="portRows"></div>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 8px;">Lịch Sử</h3>
+      <div id="histRows" style="font-size:12px;"></div>
+    </div>
+  </section>
+
+  <section id="sec-more" class="sec-page hidden">
+    <div class="panel">
+      <h3 style="margin:0 0 8px;">Tài Khoản Riêng Thiết Bị</h3>
+      <div id="devInfoRows" style="font-size:12px;line-height:1.6;margin-bottom:10px;"></div>
+      <button class="connect-btn" id="btnNewIsolatedAcct" type="button">Tạo tài khoản mới cho máy</button>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <button class="b-tab" data-sec="trade" type="button"><span>⇄</span><span>Giao dịch</span></button>
+  <button class="b-tab" data-sec="stocks" type="button"><span>📈</span><span>Chứng khoán</span></button>
+  <button class="b-tab active" data-sec="swap" type="button"><span class="swap-orb">⚡</span><span>Swap</span></button>
+  <button class="b-tab" data-sec="earn" type="button"><span>💰</span><span>Kiếm</span></button>
+  <button class="b-tab" data-sec="portfolio" type="button"><span>👛</span><span>Danh mục</span></button>
+  <button class="b-tab" data-sec="more" type="button"><span>⋮</span><span>Thêm</span></button>
+</nav>
+
+<div class="modal-bg" id="walletModal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong>Ví & Tài Khoản Riêng</strong>
+      <button class="slip-b" id="btnCloseWalletM" type="button">Đóng</button>
+    </div>
+    <div id="walletModalBody" style="font-size:12px;line-height:1.6;"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const PRICES = { BNB: 600, CAKE: 2.4, USDT: 1, BTCB: 68000, SOL: 185, TON: 6.5, AAPL: 238.5, NVDA: 142.8 };
+  const STOCKS = [
+    { sym: "NVDA", name: "NVIDIA Tokenized", px: 142.8 },
+    { sym: "AAPL", name: "Apple Tokenized", px: 238.5 }
+  ];
+
+  function el(id){ return document.getElementById(id); }
+  function getDev(){
+    const k = "apexdex_ui_dev_v1";
+    let v = localStorage.getItem(k);
+    if(!v){
+      v = "dev_" + Math.random().toString(36).slice(2, 9);
+      localStorage.setItem(k, v);
+    }
+    return v;
+  }
+  const DEV = getDev();
+  const STORE_KEY = "apexdex_ui_vault_" + DEV;
+
+  function makeAddr(seed){
+    let h = 2166136261;
+    for(let i = 0; i < seed.length; i++){ h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
+    const x = (Math.abs(h) >>> 0).toString(16).padStart(8, "0");
+    return "0x" + (x + x + x + x + x).slice(0, 40);
+  }
+
+  function freshVault(){
+    const id = Math.random().toString(36).slice(2, 6).toUpperCase();
+    return {
+      acctName: "Ví #" + id,
+      addr: makeAddr(DEV + id),
+      mode: "swap",
+      slip: 0.5,
+      custom: {},
+      bal: { BNB: 0, CAKE: 0, USDT: 500, BTCB: 0, SOL: 0, TON: 0, AAPL: 0, NVDA: 0 },
+      logs: ["Khởi tạo không gian ví riêng cho thiết bị."]
+    };
+  }
+
+  function loadVault(){
+    try {
+      const r = localStorage.getItem(STORE_KEY);
+      if(r){ const d = JSON.parse(r); if(d && d.bal) return d; }
+    } catch(e){}
+    const v = freshVault();
+    saveVault(v);
+    return v;
+  }
+
+  let st = loadVault();
+  function saveVault(next){ st = next; localStorage.setItem(STORE_KEY, JSON.stringify(st)); }
+  function pushLog(msg){ st.logs = [msg].concat(st.logs || []).slice(0, 20); saveVault(st); }
+
+  function allPrices(){
+    const m = Object.assign({}, PRICES);
+    Object.keys(st.custom || {}).forEach((k) => { m[k] = st.custom[k].price; });
+    return m;
+  }
+
+  function syncSelects(){
+    const p = allPrices();
+    const syms = Object.keys(p);
+    const fVal = el("selFromTok").value;
+    const tVal = el("selToTok").value;
+    el("selFromTok").innerHTML = syms.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
+    el("selToTok").innerHTML = syms.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
+    el("selFromTok").value = (fVal && syms.includes(fVal)) ? fVal : "BNB";
+    el("selToTok").value = (tVal && syms.includes(tVal)) ? tVal : "CAKE";
+  }
+
+  function render(){
+    syncSelects();
+    const p = allPrices();
+    const f = el("selFromTok").value || "BNB";
+    const t = el("selToTok").value || "CAKE";
+    const amt = parseFloat(el("inpFromAmt").value) || 0;
+    const limPx = parseFloat(el("inpLimitPrice").value) || p[f] || 1;
+    const pxFrom = st.mode === "limit" ? limPx : (p[f] || 1);
+    const pxTo = p[t] || 1;
+    const out = amt > 0 ? ((amt * pxFrom) / pxTo) * (1 - st.slip / 100) : 0;
+
+    el("limitPriceBox").classList.toggle("hidden", st.mode !== "limit");
+    el("txtFromBal").textContent = "Số dư: " + (st.bal[f] || 0).toFixed(4) + " " + f;
+    el("txtFromUsd").textContent = "~" + (amt * pxFrom).toFixed(2) + " USD";
+    el("inpToAmt").value = out > 0 ? out.toFixed(4) : "0";
+    el("txtToUsd").textContent = "~" + (out * pxTo).toFixed(2) + " USD";
+    el("btnMainSwap").textContent = "Hoán đổi (Trượt " + st.slip + "%)";
+
+    el("marketRows").innerHTML = Object.keys(p).map((s) =>
+      '<div class="row-item"><div><strong>' + s + '</strong><div style="font-size:11px;color:#64748b;">Số dư: ' + (st.bal[s] || 0).toFixed(4) + '</div></div><strong>$' + p[s] + '</strong></div>'
+    ).join("");
+
+    el("stockRows").innerHTML = STOCKS.map((x) =>
+      '<div class="row-item"><div><strong>' + x.sym + '</strong><div style="font-size:11px;color:#64748b;">' + x.name + '</div></div><strong>$' + x.px + '</strong></div>'
+    ).join("");
+
+    el("portRows").innerHTML = Object.keys(p).map((s) =>
+      '<div class="row-item"><div><strong>' + s + '</strong></div><div style="text-align:right;"><strong>' + (st.bal[s] || 0).toFixed(4) + '</strong><div style="font-size:11px;color:#64748b;">≈ $' + ((st.bal[s] || 0) * p[s]).toFixed(2) + '</div></div></div>'
+    ).join("");
+
+    el("histRows").innerHTML = (st.logs || []).map((m) => '<div class="row-item">' + m + '</div>').join("");
+    el("devInfoRows").innerHTML =
+      '<div><strong>Tài khoản:</strong> ' + st.acctName + '</div>' +
+      '<div><strong>Mã máy:</strong> ' + DEV + '</div>' +
+      '<div><strong>Địa chỉ ví:</strong> <span style="word-break:break-all;">' + st.addr + '</span></div>';
+  }
+
+  function activateBottomTab(btn){
+    if(!btn) return;
+    const target = btn.dataset.sec;
+    document.querySelectorAll(".sec-page").forEach((s) => s.classList.toggle("hidden", s.id !== "sec-" + target));
+    document.querySelectorAll(".bottom-nav .b-tab").forEach((b) => b.classList.toggle("active", b === btn));
+  }
+  document.querySelectorAll(".bottom-nav .b-tab").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      activateBottomTab(btn);
+    });
+  });
+
+  document.querySelectorAll(".mode-t").forEach((btn) => {
+    btn.onclick = () => {
+      st.mode = btn.dataset.mode;
+      document.querySelectorAll(".mode-t").forEach((b) => b.classList.toggle("active", b === btn));
+      saveVault(st);
+      render();
+    };
+  });
+
+  document.querySelectorAll(".slip-b[data-slip]").forEach((btn) => {
+    btn.onclick = () => {
+      st.slip = parseFloat(btn.dataset.slip);
+      el("inpCustomSlip").value = "";
+      document.querySelectorAll(".slip-b[data-slip]").forEach((b) => b.classList.toggle("active", b === btn));
+      saveVault(st);
+      render();
+    };
+  });
+
+  el("inpCustomSlip").oninput = () => {
+    const v = parseFloat(el("inpCustomSlip").value);
+    if(!isNaN(v) && v >= 0){
+      st.slip = v;
+      document.querySelectorAll(".slip-b[data-slip]").forEach((b) => b.classList.remove("active"));
+      saveVault(st);
+      render();
+    }
+  };
+
+  document.querySelectorAll(".qp-item").forEach((btn) => {
+    btn.onclick = () => {
+      const sym = btn.dataset.qp;
+      if(allPrices()[sym]) el("selToTok").value = sym;
+      document.querySelectorAll(".qp-item").forEach((b) => b.classList.toggle("active", b === btn));
+      render();
+    };
+  });
+
+  el("btnFlipTok").onclick = () => {
+    const tmp = el("selFromTok").value;
+    el("selFromTok").value = el("selToTok").value;
+    el("selToTok").value = tmp;
+    render();
+  };
+
+  el("selFromTok").onchange = render;
+  el("selToTok").onchange = render;
+  el("inpFromAmt").oninput = render;
+  el("inpLimitPrice").oninput = render;
+
+  el("btnMainSwap").onclick = () => {
+    const p = allPrices();
+    const f = el("selFromTok").value;
+    const t = el("selToTok").value;
+    const amt = parseFloat(el("inpFromAmt").value) || 0;
+    if(f === t || amt <= 0){ alert("Chọn 2 coin khác nhau và nhập số lượng > 0."); return; }
+    if((st.bal[f] || 0) < amt){ alert("Số dư " + f + " hiện tại là " + (st.bal[f] || 0).toFixed(4) + ". Bạn có thể nạp thêm trong Danh mục hoặc bấm Kết nối Ví."); return; }
+    const out = ((amt * (p[f] || 1)) / (p[t] || 1)) * (1 - st.slip / 100);
+    st.bal[f] -= amt;
+    st.bal[t] = (st.bal[t] || 0) + out;
+    pushLog("Hoán đổi " + amt + " " + f + " -> " + out.toFixed(4) + " " + t);
+    render();
+    alert("Đã hoán đổi thành công: +" + out.toFixed(4) + " " + t);
+  };
+
+  el("btnQuickAdd").onclick = () => {
+    const sym = (el("inpQuickSym").value || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "");
+    const px = parseFloat(el("inpQuickPx").value) || 0;
+    const addr = (el("inpQuickAddr").value || "").trim();
+    if(!sym || px <= 0){ alert("Nhập mã coin và giá USD > 0."); return; }
+    st.custom[sym] = { price: px, addr };
+    st.bal[sym] = st.bal[sym] || 0;
+    el("selToTok").value = sym;
+    el("inpQuickSym").value = "";
+    el("inpQuickPx").value = "";
+    el("inpQuickAddr").value = "";
+    pushLog("Thêm coin nhanh: " + sym + " ($" + px + ")");
+    render();
+  };
+
+  el("btnConnectWallet").onclick = () => {
+    el("walletModalBody").innerHTML =
+      '<div><strong>Tài khoản riêng:</strong> ' + st.acctName + '</div>' +
+      '<div><strong>Địa chỉ:</strong> <span style="word-break:break-all;">' + st.addr + '</span></div>' +
+      '<div style="margin-top:10px;"><button class="connect-btn" id="btnAddDemoFunds" type="button">Cấp thêm 10 BNB & 1000 USDT</button></div>';
+    el("walletModal").classList.add("open");
+    setTimeout(() => {
+      const b = el("btnAddDemoFunds");
+      if(b) b.onclick = () => {
+        st.bal.BNB = (st.bal.BNB || 0) + 10;
+        st.bal.USDT = (st.bal.USDT || 0) + 1000;
+        pushLog("Nạp +10 BNB & +1000 USDT");
+        el("walletModal").classList.remove("open");
+        render();
+      };
+    }, 0);
+  };
+
+  el("btnRpcGear").onclick = () => {
+    el("walletModalBody").innerHTML =
+      '<div><strong>RPC mặc định:</strong> https://bsc-dataseed.bnbchain.org/</div>' +
+      '<div><strong>Mạng:</strong> BNB Smart Chain</div>';
+    el("walletModal").classList.add("open");
+  };
+
+  el("btnCloseWalletM").onclick = () => el("walletModal").classList.remove("open");
+  el("btnTopUpDemo").onclick = () => { st.bal.USDT = (st.bal.USDT || 0) + 1000; pushLog("Nạp +1000 USDT"); render(); };
+  el("btnRunEarn").onclick = () => {
+    const v = parseFloat(el("inpEarnVal").value) || 0;
+    if(v <= 0 || (st.bal.USDT || 0) < v){ alert("Số dư USDT không đủ."); return; }
+    st.bal.CAKE = (st.bal.CAKE || 0) + (v * 0.05);
+    pushLog("Earn " + v + " USDT -> +" + (v * 0.05).toFixed(2) + " CAKE");
+    render();
+    alert("Đã nhận thưởng Earn.");
+  };
+  el("btnNewIsolatedAcct").onclick = () => {
+    if(!confirm("Tạo tài khoản riêng mới cho máy này?")) return;
+    saveVault(freshVault());
+    render();
+  };
+  el("inpSearchCoin").oninput = () => {
+    const q = (el("inpSearchCoin").value || "").trim().toUpperCase();
+    if(q && allPrices()[q]) { el("selToTok").value = q; render(); }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

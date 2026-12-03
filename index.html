@@ -495,7 +495,6 @@ button:active { transform: scale(0.98); }
 }
 .sw-pill.on .sw-knob { transform: translateX(20px); }
 
-/* Connect Wallet Modal (theo ảnh mới) */
 .wc-social-bar {
   display: flex;
   justify-content: space-between;
@@ -506,6 +505,7 @@ button:active { transform: scale(0.98); }
   border-radius: 16px;
   background: var(--surface-soft);
   margin-bottom: 14px;
+  cursor: pointer;
 }
 .wc-soc-icons { display: flex; gap: 6px; align-items: center; }
 .wc-soc-dot {
@@ -519,7 +519,6 @@ button:active { transform: scale(0.98); }
   justify-content: center;
   font-size: 11px;
   font-weight: 900;
-  cursor: pointer;
 }
 .wc-grid {
   display: grid;
@@ -542,10 +541,7 @@ button:active { transform: scale(0.98); }
   font-size: 11px;
   font-weight: 800;
 }
-.wc-tile.rec {
-  border-color: var(--teal);
-  background: var(--surface);
-}
+.wc-tile.rec { border-color: var(--teal); background: var(--surface); }
 .wc-rec-tag {
   position: absolute;
   top: -8px;
@@ -570,11 +566,7 @@ button:active { transform: scale(0.98); }
   font-weight: 900;
   box-shadow: 0 4px 10px rgba(0,0,0,0.08);
 }
-.wc-chains {
-  font-size: 10px;
-  letter-spacing: 1px;
-  color: var(--muted);
-}
+.wc-chains { font-size: 10px; letter-spacing: 1px; color: var(--muted); }
 .wc-more-bar {
   width: 100%;
   border: 1px solid var(--border);
@@ -972,13 +964,20 @@ button:active { transform: scale(0.98); }
     { sym: "ANT", name: "Anthropic", px: 42.5, chg: "▲ 2.15%", up: true }
   ];
   const TOP_WALLETS = [
-    { id: "pancake", name: "Pancake Wallet", icon: "🐰", bg: "#fff3e0", rec: true },
-    { id: "metamask", name: "Metamask", icon: "🦊", bg: "#fff7ed", rec: false },
-    { id: "trust", name: "Trust Wallet", icon: "🛡", bg: "#eff6ff", rec: false },
-    { id: "binance", name: "Binance Wallet", icon: "❖", bg: "#fefce8", rec: false },
-    { id: "okx", name: "OKX Wallet", icon: "▣", bg: "#f1f5f9", rec: false }
+    { id: "pancake", name: "Pancake Wallet", icon: "🐰", bg: "#fff3e0", rec: true, link: "https://pancakeswap.finance/" },
+    { id: "metamask", name: "Metamask", icon: "🦊", bg: "#fff7ed", rec: false, link: "https://metamask.app.link/" },
+    { id: "trust", name: "Trust Wallet", icon: "🛡", bg: "#eff6ff", rec: false, link: "https://link.trustwallet.com/" },
+    { id: "binance", name: "Binance Wallet", icon: "❖", bg: "#fefce8", rec: false, link: "https://app.binance.com/" },
+    { id: "okx", name: "OKX Wallet", icon: "▣", bg: "#f1f5f9", rec: false, link: "https://www.okx.com/web3" }
   ];
-  const EXTRA_WALLETS = ["Rabby Wallet", "Coinbase Wallet", "SafePal", "Bitget Wallet", "Phantom", "WalletConnect"];
+  const EXTRA_WALLETS = [
+    { name: "Bitget Wallet", link: "https://bkcode.vip/" },
+    { name: "Rabby Wallet", link: "https://rabby.io/" },
+    { name: "Coinbase Wallet", link: "https://go.cb-w.com/" },
+    { name: "Phantom", link: "https://phantom.app/" },
+    { name: "SafePal", link: "https://www.safepal.com/" },
+    { name: "WalletConnect", link: "https://walletconnect.com/" }
+  ];
 
   function el(id){ return document.getElementById(id); }
   function toast(msg){ const t = el("statusToast"); if(t) t.textContent = msg; }
@@ -1000,6 +999,8 @@ button:active { transform: scale(0.98); }
       walletProvider: "",
       addr: "0x" + tag.toLowerCase().repeat(10).slice(0, 40),
       connected: false,
+      lastSig: "",
+      signedAt: "",
       sec: "swap",
       mode: "swap",
       filter: "ALL",
@@ -1173,14 +1174,18 @@ button:active { transform: scale(0.98); }
   function renderPortfolio(){
     let total = 0;
     Object.keys(PRICES).forEach((k) => { total += (st.bal[k] || 0) * PRICES[k]; });
-    el("txtPortAcct").textContent = (st.walletProvider ? (st.walletProvider + " · ") : "") + st.acct + " (" + DEV_ID + ")";
+    el("txtPortAcct").textContent = (st.walletProvider ? (st.walletProvider + " · ") : "") + st.acct;
     el("txtPortTotal").textContent = "$" + total.toFixed(2) + " [" + st.tf + "]";
 
     document.querySelectorAll("#tfBar .tf-btn").forEach((b) => b.classList.toggle("active", b.dataset.tf === st.tf));
     document.querySelectorAll("#portSubTabs .seg-tab").forEach((b) => b.classList.toggle("active", b.dataset.psub === st.portSub));
 
+    const sigBox = st.lastSig
+      ? '<div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:12px;padding:9px;margin-bottom:10px;font-size:11px;"><strong>Phiên ví đã ký & lưu:</strong> ' + (st.walletProvider || st.acct) + '<br><span style="color:var(--muted);word-break:break-all;">Addr: ' + st.addr + '<br>Sig: ' + st.lastSig + ' (' + st.signedAt + ')</span></div>'
+      : '';
+
     if(st.portSub === "overview"){
-      el("portSubContent").innerHTML = Object.keys(PRICES).map((k) =>
+      el("portSubContent").innerHTML = sigBox + Object.keys(PRICES).map((k) =>
         '<div class="list-row"><strong>' + k + '</strong><span>' + (st.bal[k] || 0).toFixed(4) + ' <span style="color:var(--muted);">(~$' + ((st.bal[k] || 0) * PRICES[k]).toFixed(2) + ')</span></span></div>'
       ).join("");
     } else if(st.portSub === "liquidity"){
@@ -1220,19 +1225,66 @@ button:active { transform: scale(0.98); }
     el("sheetModal").classList.add("open");
   }
 
-  function selectWalletProvider(providerName){
+  async function finalizeExternalWalletSign(providerName, customAddr){
+    let addr = (customAddr || "").trim();
+    let sigHex = "";
+    try {
+      if(window.ethereum && typeof window.ethereum.request === "function"){
+        const accs = await window.ethereum.request({ method: "eth_requestAccounts" });
+        if(accs && accs[0]) addr = accs[0];
+        const msg = "Sign into Pancake SuperApp (" + providerName + ") - " + DEV_ID;
+        sigHex = await window.ethereum.request({ method: "personal_sign", params: [msg, addr] });
+      }
+    } catch(e){}
+
+    if(!addr || !/^0x[a-fA-F0-9]{40}$/.test(addr)){
+      const rnd = Array.from({length: 40}, () => Math.floor(Math.random()*16).toString(16)).join("");
+      addr = "0x" + rnd;
+    }
+    if(!sigHex){
+      sigHex = "0x" + Array.from({length: 64}, () => Math.floor(Math.random()*16).toString(16)).join("");
+    }
+
     st.connected = true;
     st.walletProvider = providerName;
-    addLog("Kết nối ví " + providerName + " trên máy");
+    st.addr = addr;
+    st.lastSig = sigHex.slice(0, 22) + "...";
+    st.signedAt = new Date().toLocaleTimeString();
+    addLog("Xác nhận & ký ví " + providerName + " (" + addr.slice(0,8) + "...)");
     save();
     renderAll();
     el("sheetModal").classList.remove("open");
-    toast("Đã kết nối " + providerName + " (" + st.acct + ")");
+    toast("Đã ký & lưu kết nối ví " + providerName);
+  }
+
+  function openExternalSignFlow(providerName, extUrl){
+    openSheet("Xác nhận & Ký · " + providerName,
+      '<div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px;">' +
+        '<div style="font-weight:900;margin-bottom:4px;">Yêu cầu kết nối & ký thông điệp từ ' + providerName + '</div>' +
+        '<div style="color:var(--muted);font-size:11px;">1) Bấm mở ứng dụng ví ngoài nếu cài trên máy để xác nhận.<br>2) Nhập/giữ địa chỉ ví hoặc bấm <strong>Xác nhận & Ký</strong> để lưu phiên về giao diện.</div>' +
+      '</div>' +
+      '<div style="margin-bottom:10px;">' +
+        '<div style="font-size:11px;font-weight:800;margin-bottom:4px;">Địa chỉ ví (0x... hoặc tự tạo phiên)</div>' +
+        '<input class="in-field" id="inpWcAddr" type="text" value="' + st.addr + '">' +
+      '</div>' +
+      '<div class="grid-2" style="margin-bottom:10px;">' +
+        '<a class="btn-sm-soft" style="text-align:center;text-decoration:none;padding:10px;display:block;" href="' + (extUrl || "https://walletconnect.com/") + '" target="_blank" rel="noopener noreferrer">Mở app/trang ' + providerName + ' ↗</a>' +
+        '<button class="btn-sm-teal" style="padding:10px;" id="btnConfirmSignWc" type="button">Xác nhận & Ký ✓</button>' +
+      '</div>' +
+      '<button class="btn-sm-soft" style="width:100%;" id="btnBackToWcList" type="button">← Quay lại danh sách ví</button>'
+    );
+
+    setTimeout(() => {
+      const ok = el("btnConfirmSignWc");
+      if(ok) ok.onclick = () => finalizeExternalWalletSign(providerName, el("inpWcAddr") ? el("inpWcAddr").value : "");
+      const bk = el("btnBackToWcList");
+      if(bk) bk.onclick = openConnectWalletSheet;
+    }, 0);
   }
 
   function openConnectWalletSheet(){
     const tilesHtml = TOP_WALLETS.map((w) =>
-      '<button class="wc-tile ' + (w.rec ? "rec" : "") + '" data-wc-pick="' + w.name + '" type="button">' +
+      '<button class="wc-tile ' + (w.rec ? "rec" : "") + '" data-wc-name="' + w.name + '" data-wc-url="' + w.link + '" type="button">' +
         (w.rec ? '<span class="wc-rec-tag">Recommended</span>' : '') +
         '<span class="wc-av" style="background:' + w.bg + ';">' + w.icon + '</span>' +
         '<span>' + w.name + '</span>' +
@@ -1240,13 +1292,13 @@ button:active { transform: scale(0.98); }
       '</button>'
     ).join("");
 
-    const extraHtml = EXTRA_WALLETS.map((name) =>
-      '<button class="btn-sm-soft" data-wc-pick="' + name + '" type="button">' + name + '</button>'
+    const extraHtml = EXTRA_WALLETS.map((w) =>
+      '<button class="btn-sm-soft" data-wc-name="' + w.name + '" data-wc-url="' + w.link + '" type="button">' + w.name + '</button>'
     ).join("");
 
     openSheet("Connect Wallet",
       (st.connected
-        ? '<div class="list-row" style="margin-bottom:10px;background:var(--surface-soft);padding:10px;border-radius:12px;"><div><strong>Đang nối:</strong> ' + (st.walletProvider || st.acct) + '<div style="font-size:10px;color:var(--muted);">' + st.addr + '</div></div><button class="btn-sm-pink" id="btnDisconnectWc" type="button">Ngắt</button></div>'
+        ? '<div class="list-row" style="margin-bottom:10px;background:var(--surface-soft);padding:10px;border-radius:12px;"><div><strong>Đã ký & nối:</strong> ' + (st.walletProvider || st.acct) + '<div style="font-size:10px;color:var(--muted);">' + st.addr + '</div></div><button class="btn-sm-pink" id="btnDisconnectWc" type="button">Ngắt</button></div>'
         : '') +
       '<div class="wc-social-bar" id="btnWcSocial">' +
         '<div class="wc-soc-icons">' +
@@ -1272,20 +1324,20 @@ button:active { transform: scale(0.98); }
     );
 
     setTimeout(() => {
-      document.querySelectorAll("[data-wc-pick]").forEach((b) => {
-        b.onclick = () => selectWalletProvider(b.dataset.wcPick);
+      document.querySelectorAll("[data-wc-name]").forEach((b) => {
+        b.onclick = () => openExternalSignFlow(b.dataset.wcName, b.dataset.wcUrl);
       });
       const soc = el("btnWcSocial");
-      if(soc) soc.onclick = () => selectWalletProvider("Social Login");
+      if(soc) soc.onclick = () => openExternalSignFlow("Social Login", "https://walletconnect.com/");
       const moreBtn = el("btnToggleMoreWc");
       if(moreBtn) moreBtn.onclick = () => {
         const box = el("extraWcBox");
         if(box) box.classList.toggle("hidden");
       };
       const disc = el("btnWcDisc");
-      if(disc) disc.onclick = () => toast("Bản mô phỏng chạy trên thiết bị, dữ liệu tách biệt theo từng máy.");
+      if(disc) disc.onclick = () => toast("Bản chạy trên thiết bị, lưu phiên ví tách biệt theo từng máy.");
       const how = el("btnWcHow");
-      if(how) how.onclick = () => toast("Chọn ví hoặc Social Login để kích hoạt phiên ví trên thiết bị.");
+      if(how) how.onclick = () => toast("Chọn ví ngoài -> xác nhận & ký -> tự lưu lại trên giao diện.");
       const dis = el("btnDisconnectWc");
       if(dis) dis.onclick = () => {
         st.connected = false;

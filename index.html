@@ -789,7 +789,7 @@ body.dark-mode .wal-hero {
 
       <div class="token-box hidden" id="boxLimitPx">
         <div class="token-box-top">
-          <span>Target Rate (1 From = X To)</span>
+          <span>Target Rate</span>
           <span>Limit Order</span>
         </div>
         <div class="token-box-mid">
@@ -820,7 +820,7 @@ body.dark-mode .wal-hero {
           <input class="amt-input" id="inpFromAmt" type="number" min="0" step="any" value="0" placeholder="0">
           <select class="tok-picker" id="selFromTok"></select>
         </div>
-        <div class="usd-line" id="txtFromUsd">Số dư khả dụng trên ví</div>
+        <div class="usd-line" id="txtFromUsd">Số dư ví: 0.000000</div>
       </div>
 
       <div class="arrow-row">
@@ -840,7 +840,7 @@ body.dark-mode .wal-hero {
       </div>
 
       <div id="gasNoticeRow" class="hidden" style="text-align:center;margin-top:8px;font-size:11px;color:var(--pink);font-weight:700;">
-        Ví có ít BNB (&lt; 0.003 BNB) để trả phí gas trên BNB Chain.
+        Ví có ít BNB (dưới 0.003 BNB) để trả phí gas trên BNB Chain.
       </div>
 
       <div class="slip-bar">
@@ -876,7 +876,7 @@ body.dark-mode .wal-hero {
     <div class="card" style="margin-top:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <strong style="font-size:13px;">Lịch sử giao dịch On-Chain gần đây</strong>
-        <button class="btn-sm-soft" id="btnRunOrders" type="button">Xem tất cả</button>
+        <button class="btn-sm-soft" id="btnRunOrders" type="button">Xem nhật ký</button>
       </div>
       <div id="swapOrdersList" style="font-size:12px;color:var(--muted);">Chưa có giao dịch swap nào trong phiên này.</div>
     </div>
@@ -893,7 +893,7 @@ body.dark-mode .wal-hero {
       </div>
       <canvas id="tradeCanvas" width="480" height="120" style="width:100%;height:120px;background:var(--surface-soft);border-radius:14px;border:1px solid var(--border);margin-bottom:10px;"></canvas>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;">
-        <span>Tỷ giá Router ước lượng: <strong id="txtSpotPx">--</strong></span>
+        <span>Tỷ giá Router: <strong id="txtSpotPx">Xem ở khung Swap</strong></span>
         <span id="txtSpotBal">0.0000 USDT</span>
       </div>
       <div class="grid-2" style="margin-bottom:8px;">
@@ -1057,27 +1057,22 @@ body.dark-mode .wal-hero {
   const BSC_CHAIN_HEX = "0x38";
   const BSC_RPC = "https://bsc-dataseed.binance.org/";
 
-  // PancakeSwap Smart Router & WBNB trên BNB Smart Chain (chainId 56)
   const PANCAKE_SMART_ROUTER = "0x13f4EA83D0bd40E75C8222255bc855a974568Dd4";
+  const PANCAKE_V2_ROUTER = "0x10ED43C718714eb63d5aA57B78B54704E256024E";
   const WBNB_ADDRESS = "0xbb4Cd9CBBD36B01bD1cBaEBF2De08d9173bc095c";
 
   const ERC20_ABI = [
     "function balanceOf(address owner) view returns (uint256)",
     "function allowance(address owner, address spender) view returns (uint256)",
-    "function approve(address spender, uint256 amount) returns (bool)",
-    "function decimals() view returns (uint8)"
+    "function approve(address spender, uint256 amount) returns (bool)"
   ];
 
-  // PancakeSwap V2 Router ABI để lấy báo giá on-chain (getAmountsOut)
   const V2_ROUTER_QUOTE_ABI = [
     "function getAmountsOut(uint256 amountIn, address[] calldata path) external view returns (uint256[] memory amounts)"
   ];
 
-  // PancakeSwap Smart Router ABI để thực thi swap on-chain thật
   const SMART_ROUTER_ABI = [
-    "function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96)) external payable returns (uint256 amountOut)",
-    "function exactInput((bytes path, address recipient, uint256 amountIn, uint256 amountOutMinimum)) external payable returns (uint256 amountOut)",
-    "function unwrapWETH9(uint256 amountMinimum, address recipient) external payable"
+    "function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96)) external payable returns (uint256 amountOut)"
   ];
 
   const BSC_TOKENS = {
@@ -1100,342 +1095,4 @@ body.dark-mode .wal-hero {
     { sym: "CAKE", chg: "PancakeSwap", up: true },
     { sym: "BTCB", chg: "Wrapped BTC", up: true }
   ];
-  const STOCKS_LIST = [
-    { sym: "NVDA", name: "NVIDIA (Hiển thị tham khảo)", px: 143.89, chg: "▼ 5,30%", up: false, cmc: true, verified: true, tag: "trending" },
-    { sym: "TSLA", name: "Tesla (Hiển thị tham khảo)", px: 413.47, chg: "▼ 2,57%", up: false, cmc: true, verified: true, tag: "trending" },
-    { sym: "SPY", name: "SP500 (Hiển thị tham khảo)", px: 731.51, chg: "▼ 0,91%", up: false, cmc: true, verified: true, tag: "topfee" }
-  ];
-  const TOKENS_LIST = [
-    { sym: "BNB", name: "Binance Coin (Native)", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "trending" },
-    { sym: "USDT", name: "Tether USD (BEP-20)", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "topfee" },
-    { sym: "CAKE", name: "PancakeSwap Token", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "trending" },
-    { sym: "USDC", name: "USD Coin (BEP-20)", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "topfee" },
-    { sym: "ETH", name: "Ethereum Token (BEP-20)", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "trending" },
-    { sym: "BTCB", name: "Binance Pegged BTC", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "topfee" }
-  ];
-  const POOLS_DATA = [
-    { pair: "BNB / USDT", ver: "Fee 500 (0.05%)", tvl: "PancakeSwap V3", fee: "BSC Mainnet", apr: "Ready", chain: "BNB", tag: "topfee" },
-    { pair: "BNB / CAKE", ver: "Fee 2500 (0.25%)", tvl: "PancakeSwap V3", fee: "BSC Mainnet", apr: "Ready", chain: "BNB", tag: "trending" },
-    { pair: "USDT / CAKE", ver: "Fee 2500 (0.25%)", tvl: "PancakeSwap V3", fee: "BSC Mainnet", apr: "Ready", chain: "BNB", tag: "trending" },
-    { pair: "BNB / BTCB", ver: "Fee 500 (0.05%)", tvl: "PancakeSwap V3", fee: "BSC Mainnet", apr: "Ready", chain: "BNB", tag: "topfee" }
-  ];
-  const TOP_WALLETS = [
-    { id: "injected", name: "Ví trình duyệt (DApp)", icon: "🦊", bg: "#fff7ed", rec: true },
-    { id: "metamask", name: "MetaMask", icon: "🦊", bg: "#fff7ed", rec: false },
-    { id: "trust", name: "Trust Wallet", icon: "🛡", bg: "#eff6ff", rec: false },
-    { id: "binance", name: "Binance Wallet", icon: "❖", bg: "#fefce8", rec: false },
-    { id: "okx", name: "OKX Wallet", icon: "▣", bg: "#f1f5f9", rec: false },
-    { id: "bitget", name: "Bitget Wallet", icon: "💠", bg: "#ecfeff", rec: false }
-  ];
-
-  function el(id){ return document.getElementById(id); }
-  function toast(msg){ const t = el("statusToast"); if(t) t.textContent = msg; }
-
-  const PREF_KEY = "pancake_web3_step24_prefs";
-
-  let st = {
-    acct: "Ví Web3",
-    walletProvider: "",
-    addr: "",
-    chainId: null,
-    connected: false,
-    sec: "swap",
-    mode: "swap",
-    sclass: "tokens",
-    subf: "all",
-    favOnly: false,
-    sortAsc: false,
-    poolChain: "ALL",
-    slip: 0.5,
-    swapProtect: true,
-    deadlineMin: 30,
-    tf: "D",
-    portSub: "overview",
-    favs: { BNB: true, USDT: true, CAKE: true },
-    bal: { BNB: 0, USDT: 0, CAKE: 0, USDC: 0, ETH: 0, BTCB: 0 },
-    quoteOutRaw: 0n,
-    quoteOutFormatted: "0",
-    quoteFeeTier: 2500,
-    swapping: false,
-    txHistory: [],
-    logs: ["Đã sẵn sàng kết nối ví thật & giao dịch qua PancakeSwap Router trên BNB Chain."],
-    tokenFilter: { cmcOnly: false, verifiedOnly: false },
-    settings: { themeMode: "Tự động", fiat: "USD", lang: "Tiếng Việt", haptic: true, darkMode: false, largeUi: false }
-  };
-
-  try {
-    const raw = localStorage.getItem(PREF_KEY);
-    if(raw){
-      const p = JSON.parse(raw);
-      if(p && p.settings) st.settings = Object.assign(st.settings, p.settings);
-      if(p && p.favs) st.favs = p.favs;
-      if(p && typeof p.slip === "number") st.slip = p.slip;
-    }
-  } catch(e){}
-
-  function savePrefs(){
-    try { localStorage.setItem(PREF_KEY, JSON.stringify({ settings: st.settings, favs: st.favs, slip: st.slip })); } catch(e){}
-  }
-
-  function addLog(m){
-    const ts = new Date().toLocaleTimeString();
-    st.logs = ["[" + ts + "] " + m].concat(st.logs || []).slice(0, 40);
-  }
-
-  function haptic(){ if(st.settings.haptic && navigator.vibrate) try { navigator.vibrate(12); } catch(e){} }
-
-  function applyTheme(){
-    let dark = !!st.settings.darkMode;
-    if(st.settings.themeMode === "Tự động"){
-      dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    } else if(st.settings.themeMode === "Tối"){ dark = true; } else if(st.settings.themeMode === "Sáng"){ dark = false; }
-    document.body.classList.toggle("dark-mode", dark);
-    document.body.classList.toggle("large-ui", !!st.settings.largeUi);
-  }
-
-  function shortAddr(a){
-    if(!a || a.length < 12) return a || "";
-    return a.slice(0, 6) + "..." + a.slice(-4);
-  }
-
-  function getReadProvider(){
-    if(window.ethereum && typeof window.ethers !== "undefined"){
-      return new window.ethers.BrowserProvider(window.ethereum);
-    }
-    return new window.ethers.JsonRpcProvider(BSC_RPC);
-  }
-
-  async function ensureBscNetwork(){
-    if(!window.ethereum) return false;
-    const currentHex = await window.ethereum.request({ method: "eth_chainId" });
-    const cid = parseInt(currentHex, 16);
-    st.chainId = cid;
-    if(cid === BSC_CHAIN_ID) return true;
-
-    try {
-      await window.ethereum.request({
-        method: "wallet_switchEthereumChain",
-        params: [{ chainId: BSC_CHAIN_HEX }]
-      });
-      st.chainId = BSC_CHAIN_ID;
-      return true;
-    } catch(switchErr){
-      if(switchErr && switchErr.code === 4902){
-        await window.ethereum.request({
-          method: "wallet_addEthereumChain",
-          params: [{
-            chainId: BSC_CHAIN_HEX,
-            chainName: "BNB Smart Chain",
-            nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
-            rpcUrls: [BSC_RPC],
-            blockExplorerUrls: ["https://bscscan.com"]
-          }]
-        });
-        st.chainId = BSC_CHAIN_ID;
-        return true;
-      }
-      throw switchErr;
-    }
-  }
-
-  async function refreshOnChainBalances(){
-    if(!st.connected || !st.addr){
-      st.bal = { BNB: 0, USDT: 0, CAKE: 0, USDC: 0, ETH: 0, BTCB: 0 };
-      renderAll();
-      return;
-    }
-    if(typeof window.ethers === "undefined"){
-      toast("Chưa tải được thư viện ethers.js.");
-      return;
-    }
-    try {
-      const provider = getReadProvider();
-      const net = await provider.getNetwork();
-      st.chainId = Number(net.chainId);
-
-      const nextBal = { BNB: 0, USDT: 0, CAKE: 0, USDC: 0, ETH: 0, BTCB: 0 };
-      const rawBnb = await provider.getBalance(st.addr);
-      nextBal.BNB = parseFloat(window.ethers.formatEther(rawBnb));
-
-      if(st.chainId === BSC_CHAIN_ID){
-        await Promise.all(Object.entries(BSC_TOKENS).map(async ([sym, meta]) => {
-          if(meta.native) return;
-          try {
-            const c = new window.ethers.Contract(meta.address, ERC20_ABI, provider);
-            const raw = await c.balanceOf(st.addr);
-            nextBal[sym] = parseFloat(window.ethers.formatUnits(raw, meta.decimals));
-          } catch(e){
-            nextBal[sym] = 0;
-          }
-        }));
-      }
-
-      st.bal = nextBal;
-      renderAll();
-      await fetchOnChainQuote();
-    } catch(err){
-      console.error(err);
-      toast("Lỗi đọc số dư on-chain: " + (err && err.message ? err.message : "Thử lại"));
-    }
-  }
-
-  // Bước 2: Lấy báo giá thật từ pool/router trên BNB Chain
-  let quoteTimer = null;
-  async function fetchOnChainQuote(){
-    const f = el("selFromTok").value || "BNB";
-    const t = el("selToTok").value || "USDT";
-    const amtStr = (el("inpFromAmt").value || "").trim();
-    const amt = parseFloat(amtStr);
-
-    st.quoteOutRaw = 0n;
-    st.quoteOutFormatted = "0";
-
-    if(f === t || isNaN(amt) || amt <= 0 || typeof window.ethers === "undefined"){
-      renderSwap();
-      return;
-    }
-
-    const fromMeta = BSC_TOKENS[f];
-    const toMeta = BSC_TOKENS[t];
-    if(!fromMeta || !toMeta){
-      el("inpToAmt").value = "--";
-      el("txtQuoteBadge").textContent = "Chỉ hỗ trợ token BSC";
-      renderSwap();
-      return;
-    }
-
-    try {
-      el("txtQuoteBadge").textContent = "Đang lấy báo giá...";
-      const rpcProv = new window.ethers.JsonRpcProvider(BSC_RPC);
-      const amountInWei = window.ethers.parseUnits(amtStr, fromMeta.decimals);
-      const fromErc = fromMeta.native ? WBNB_ADDRESS : fromMeta.address;
-      const toErc = toMeta.native ? WBNB_ADDRESS : toMeta.address;
-
-      // Truy vấn báo giá trực tiếp qua V2 Router getAmountsOut (hỗ trợ cả cặp trực tiếp và hop qua WBNB)
-      const v2Router = new window.ethers.Contract("0x10ED43C718714eb63d5aA57B78B54704E256024E", V2_ROUTER_QUOTE_ABI, rpcProv);
-      const path = (fromErc.toLowerCase() === toErc.toLowerCase())
-        ? [fromErc]
-        : (fromErc.toLowerCase() === WBNB_ADDRESS.toLowerCase() || toErc.toLowerCase() === WBNB_ADDRESS.toLowerCase())
-          ? [fromErc, toErc]
-          : [fromErc, WBNB_ADDRESS, toErc];
-
-      if(path.length < 2){
-        el("inpToAmt").value = "0";
-        renderSwap();
-        return;
-      }
-
-      const amounts = await v2Router.getAmountsOut(amountInWei, path);
-      const outWei = amounts[amounts.length - 1];
-      const formatted = window.ethers.formatUnits(outWei, toMeta.decimals);
-      const numOut = parseFloat(formatted);
-
-      st.quoteOutRaw = outWei;
-      st.quoteOutFormatted = numOut > 0 ? numOut.toFixed(6) : "0";
-      el("txtQuoteBadge").textContent = "Báo giá BSC Live";
-      renderSwap();
-    } catch(e){
-      console.warn("Quote error:", e);
-      st.quoteOutRaw = 0n;
-      st.quoteOutFormatted = "0";
-      el("txtQuoteBadge").textContent = "Không lấy được báo giá";
-      renderSwap();
-    }
-  }
-
-  function scheduleQuote(){
-    if(quoteTimer) clearTimeout(quoteTimer);
-    quoteTimer = setTimeout(fetchOnChainQuote, 350);
-  }
-
-  // Bước 3 & 4: Approve nếu cần & gọi Smart Router Swap thật trên BNB Chain
-  async function executeRealSwap(){
-    if(st.swapping) return;
-    if(!st.connected){ openConnectWalletSheet(); return; }
-    if(!window.ethereum || typeof window.ethers === "undefined"){
-      toast("Vui lòng mở trang bằng trình duyệt có ví Web3.");
-      return;
-    }
-
-    const f = el("selFromTok").value;
-    const t = el("selToTok").value;
-    const amtStr = (el("inpFromAmt").value || "").trim();
-    const amt = parseFloat(amtStr);
-
-    if(f === t){ toast("Vui lòng chọn 2 token khác nhau."); return; }
-    if(isNaN(amt) || amt <= 0){ toast("Vui lòng nhập số lượng lớn hơn 0."); return; }
-
-    const fromMeta = BSC_TOKENS[f];
-    const toMeta = BSC_TOKENS[t];
-    if(!fromMeta || !toMeta){ toast("Token chưa được cấu hình trên BSC."); return; }
-
-    try {
-      st.swapping = true;
-      renderSwap();
-
-      const onBsc = await ensureBscNetwork();
-      if(!onBsc){
-        toast("Vui lòng chuyển sang BNB Smart Chain (56) để giao dịch.");
-        return;
-      }
-
-      const provider = new window.ethers.BrowserProvider(window.ethereum);
-      const signer = await provider.getSigner();
-      const amountInWei = window.ethers.parseUnits(amtStr, fromMeta.decimals);
-
-      // Lấy lại báo giá mới nhất trước khi gửi giao dịch
-      await fetchOnChainQuote();
-      if(st.quoteOutRaw <= 0n){
-        toast("Không có báo giá hợp lệ cho cặp " + f + " → " + t + " với số lượng này.");
-        return;
-      }
-
-      const slipBps = BigInt(Math.max(1, Math.round(st.slip * 100)));
-      const minOutWei = (st.quoteOutRaw * (10000n - slipBps)) / 10000n;
-      const feeTier = (f === "USDT" || t === "USDT" || f === "USDC" || t === "USDC" || f === "BTCB" || t === "BTCB") ? 500 : 2500;
-
-      const tokenInAddr = fromMeta.native ? WBNB_ADDRESS : fromMeta.address;
-      const tokenOutAddr = toMeta.native ? WBNB_ADDRESS : toMeta.address;
-
-      // Bước 3: Nếu bán token BEP-20 (không phải BNB native), kiểm tra & gọi approve
-      if(!fromMeta.native){
-        const erc20WithSigner = new window.ethers.Contract(fromMeta.address, ERC20_ABI, signer);
-        const currentAllow = await erc20WithSigner.allowance(st.addr, PANCAKE_SMART_ROUTER);
-        if(currentAllow < amountInWei){
-          toast("Đang yêu cầu ví ký cấp quyền (Approve) cho " + f + "...");
-          const appTx = await erc20WithSigner.approve(PANCAKE_SMART_ROUTER, amountInWei);
-          addLog("Approve " + amtStr + " " + f + " · Tx: " + appTx.hash.slice(0, 14) + "...");
-          toast("Đang đợi xác nhận Approve trên BNB Chain...");
-          await appTx.wait();
-        }
-      }
-
-      // Bước 4: Gửi giao dịch Swap qua PancakeSwap Smart Router
-      const router = new window.ethers.Contract(PANCAKE_SMART_ROUTER, SMART_ROUTER_ABI, signer);
-      const recipient = toMeta.native ? PANCAKE_SMART_ROUTER : st.addr;
-
-      toast("Đang chờ ví ký giao dịch Swap " + amtStr + " " + f + " → " + t + "...");
-      let swapTx;
-      if(fromMeta.native){
-        swapTx = await router.exactInputSingle({
-          tokenIn: tokenInAddr,
-          tokenOut: tokenOutAddr,
-          fee: feeTier,
-          recipient: recipient,
-          amountIn: amountInWei,
-          amountOutMinimum: minOutWei,
-          sqrtPriceLimitX96: 0n
-        }, { value: amountInWei });
-      } else {
-        swapTx = await router.exactInputSingle({
-          tokenIn: tokenInAddr,
-          tokenOut: tokenOutAddr,
-          fee: feeTier,
-          recipient: recipient,
-          amountIn: amountInWei,
-          amountOutMinimum: minOutWei,
-          sqrtPriceLimitX96: 0n
-        });
-      }
-
-      addLog("Swap " + amtStr + " " + f
+  const

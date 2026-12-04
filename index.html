@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#7645d9">
 <title>Pancake Mobile SuperApp</title>
+  <link rel="manifest" href="./manifest.json">
+
 <style>
 :root {
   --bg-page: #faf9fe;
@@ -1574,5 +1576,13 @@ button:active { transform: scale(0.98); }
   renderAll();
 })();
 </script>
+  <script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+</script>
+
 </body>
 </html>

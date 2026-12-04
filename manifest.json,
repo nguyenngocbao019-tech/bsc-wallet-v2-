@@ -1,0 +1,23 @@
+{
+  "name": "Pancake Mobile SuperApp",
+  "short_name": "SuperApp",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf9fe",
+  "theme_color": "#7645d9",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%237645d9'/%3E%3Ccircle cx='96' cy='104' r='52' fill='%23ffbe7b'/%3E%3Cellipse cx='68' cy='46' rx='16' ry='36' fill='%23ffbe7b'/%3E%3Cellipse cx='124' cy='46' rx='16' ry='36' fill='%23ffbe7b'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%237645d9'/%3E%3Ccircle cx='256' cy='276' r='138' fill='%23ffbe7b'/%3E%3Cellipse cx='182' cy='120' rx='42' ry='94' fill='%23ffbe7b'/%3E%3Cellipse cx='330' cy='120' rx='42' ry='94' fill='%23ffbe7b'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

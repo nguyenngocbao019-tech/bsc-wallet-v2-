@@ -393,6 +393,7 @@ button:active { transform: scale(0.98); }
   cursor: pointer;
   box-shadow: 0 8px 18px rgba(31, 199, 212, 0.28);
 }
+.btn-connect-lg:disabled { opacity: 0.65; cursor: wait; }
 
 .status-toast {
   margin-top: 10px;
@@ -403,6 +404,7 @@ button:active { transform: scale(0.98); }
   color: var(--purple);
   font-size: 12px;
   font-weight: 700;
+  word-break: break-word;
 }
 
 .seg-tabs {
@@ -496,6 +498,8 @@ button:active { transform: scale(0.98); }
   border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
+.list-row.asset-tap { cursor: pointer; border-radius: 12px; padding: 10px 6px; }
+.list-row.asset-tap:hover { background: var(--surface-soft); }
 .list-row:last-child { border-bottom: 0; }
 .in-field {
   width: 100%;
@@ -915,7 +919,7 @@ body.dark-mode .wal-hero {
       <div class="token-box">
         <div class="token-box-top">
           <span>Đến BNB Chain</span>
-          <span id="txtQuoteBadge">Aggregator 0.25%</span>
+          <span id="txtQuoteBadge">Pancake Router v2</span>
         </div>
         <div class="token-box-mid">
           <input class="amt-input" id="inpToAmt" type="text" readonly value="0">
@@ -944,12 +948,12 @@ body.dark-mode .wal-hero {
       <div class="batter-box">
         <div>
           <div style="font-size:12px;font-weight:900;">Hoán đổi để nhận Batter</div>
-          <div style="font-size:10px;color:var(--muted);">Nhận Batter với mỗi giao dịch trên bản mô phỏng PWA/App</div>
+          <div style="font-size:10px;color:var(--muted);">Nhận Batter với mỗi giao dịch trên bản PWA/App</div>
         </div>
         <span class="batter-pill" id="txtBatterPts">🏆 <span id="batterCount">0</span> Batter</span>
       </div>
 
-      <div class="status-toast" id="statusToast">Bản mô phỏng trên thiết bị · Dữ liệu lưu cục bộ theo máy.</div>
+      <div class="status-toast" id="statusToast">Bản kết nối ví thật BNB Chain · Sẵn sàng thao tác mượt mà.</div>
     </div>
 
     <div class="feature-card" id="midFeatureCard">
@@ -1097,7 +1101,7 @@ body.dark-mode .wal-hero {
       <div class="batter-box" style="margin-bottom:10px;">
         <div>
           <div style="font-size:12px;font-weight:900;">Batter đã có mặt!</div>
-          <div style="font-size:10px;color:var(--muted);">Nhận Batter với mỗi giao dịch trên bản mô phỏng App hoặc PWA</div>
+          <div style="font-size:10px;color:var(--muted);">Nhận Batter với mỗi giao dịch trên bản App hoặc PWA</div>
         </div>
         <button class="btn-sm-teal" id="btnPortBatterTrade" type="button">Giao dịch</button>
       </div>
@@ -1151,15 +1155,15 @@ body.dark-mode .wal-hero {
 
 <script>
 (function(){
-  const BSC_CHAIN_ID = 56;
   const BSC_CHAIN_HEX = "0x38";
   const BSC_RPC_LIST = [
     "https://bsc-dataseed.binance.org/",
     "https://bsc-dataseed1.bnbchain.org/",
     "https://bsc-dataseed2.bnbchain.org/"
   ];
+  const PANCAKE_ROUTER_V2 = "0x10ED43C718714eb63d5aA57B78B54704E256024E";
+  const WBNB_ADDR = "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c";
 
-  // Địa chỉ BEP-20 chuẩn trên BNB Chain để lấy logo & đọc số dư ERC-20/BEP-20 thật
   const BSC_TOKENS = {
     BNB:  { native: true, decimals: 18, addr: "" },
     WBNB: { native: false, decimals: 18, addr: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c" },
@@ -1176,6 +1180,26 @@ body.dark-mode .wal-hero {
     LTC:  { native: false, decimals: 18, addr: "0x4338665CBB7B2486A889DF7363AF632C958A0849" },
     XAUT: { native: false, decimals: 6,  addr: "" },
     USD1: { native: false, decimals: 18, addr: "0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d" }
+  };
+
+  const COINGECKO_IDS = {
+    BNB: "binancecoin",
+    WBNB: "wbnb",
+    CAKE: "pancakeswap-token",
+    USDT: "tether",
+    USDC: "usd-coin",
+    ETH: "ethereum",
+    BTC: "bitcoin",
+    BTCB: "bitcoin",
+    SOL: "solana",
+    XRP: "ripple",
+    ZEC: "zcash",
+    DOGE: "dogecoin",
+    LINK: "chainlink",
+    ADA: "cardano",
+    LTC: "litecoin",
+    XAUT: "tether-gold",
+    USD1: "world-liberty-financial-usd"
   };
 
   function getTokenLogoUrl(sym){
@@ -1291,6 +1315,8 @@ body.dark-mode .wal-hero {
 
   let liveChainMode = false;
   let liveBal = {};
+  let isSyncingChain = false;
+  let isSwappingNow = false;
 
   function freshState(){
     const tag = Math.random().toString(36).slice(2, 6).toUpperCase();
@@ -1368,7 +1394,7 @@ body.dark-mode .wal-hero {
 
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
   function addLog(m){ st.logs = [m].concat(st.logs || []).slice(0, 35); save(); }
-  function haptic(){ if(st.settings.haptic && navigator.vibrate) try { navigator.vibrate(12); } catch(e){} }
+  function haptic(){ if(st.settings.haptic && navigator.vibrate) try { navigator.vibrate(10); } catch(e){} }
 
   function getActiveBal(sym){
     if(liveChainMode && Object.prototype.hasOwnProperty.call(liveBal, sym)){
@@ -1377,20 +1403,31 @@ body.dark-mode .wal-hero {
     return st.bal[sym] || 0;
   }
 
+  function fetchWithTimeout(url, options, ms){
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = setTimeout(() => { if(ctrl) ctrl.abort(); }, ms || 3500);
+    const opts = Object.assign({}, options || {});
+    if(ctrl) opts.signal = ctrl.signal;
+    return fetch(url, opts).finally(() => clearTimeout(timer));
+  }
+
   async function rpcCall(method, params){
     const provider = (window.ethereum && typeof window.ethereum.request === "function") ? window.ethereum : null;
     if(provider){
       try {
-        return await provider.request({ method, params });
+        return await Promise.race([
+          provider.request({ method, params }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3500))
+        ]);
       } catch(e){}
     }
     for(let i = 0; i < BSC_RPC_LIST.length; i++){
       try {
-        const res = await fetch(BSC_RPC_LIST[i], {
+        const res = await fetchWithTimeout(BSC_RPC_LIST[i], {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params })
-        });
+          body: JSON.stringify({ jsonrpc: "2.0", id: Date.now() + i, method, params })
+        }, 3000);
         const json = await res.json();
         if(json && json.result !== undefined) return json.result;
       } catch(e){}
@@ -1439,35 +1476,175 @@ body.dark-mode .wal-hero {
     return parseFloat(whole.toString() + "." + fracStr) || 0;
   }
 
+  function unitsToHex(amountNum, decimals){
+    const dec = decimals || 18;
+    const parts = String(amountNum).split(".");
+    const wholePart = parts[0].replace(/[^0-9]/g, "") || "0";
+    const fracPart = (parts[1] || "").replace(/[^0-9]/g, "").slice(0, dec).padEnd(dec, "0");
+    const bigVal = BigInt(wholePart + fracPart);
+    return "0x" + bigVal.toString(16);
+  }
+
+  function padAddr32(addr){
+    return addr.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+  }
+
+  function padUint256Hex(hexVal){
+    return hexVal.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+  }
+
+  function refreshActiveNumbersOnly(){
+    renderSwap();
+    renderSpot();
+    if(st.sec === "portfolio") renderPortfolio();
+  }
+
+  async function fetchLiveMarketPrices(){
+    try {
+      const uniqueIds = Array.from(new Set(Object.values(COINGECKO_IDS)));
+      const url = "https://api.coingecko.com/api/v3/simple/price?ids=" + encodeURIComponent(uniqueIds.join(",")) + "&vs_currencies=usd";
+      const res = await fetchWithTimeout(url, {}, 4000);
+      if(!res.ok) return;
+      const data = await res.json();
+      let updated = false;
+      Object.keys(COINGECKO_IDS).forEach((sym) => {
+        const cgId = COINGECKO_IDS[sym];
+        const usdPx = data && data[cgId] && typeof data[cgId].usd === "number" ? data[cgId].usd : 0;
+        if(usdPx > 0){
+          PRICES[sym] = usdPx;
+          updated = true;
+        }
+      });
+      if(updated){
+        refreshActiveNumbersOnly();
+      }
+    } catch(e){}
+  }
+
   async function syncOnchainBalances(address){
-    if(!address || !/^0x[a-fA-F0-9]{40}$/.test(address)) return;
+    if(!address || !/^0x[a-fA-F0-9]{40}$/.test(address) || isSyncingChain) return;
+    isSyncingChain = true;
     try {
       const nextBal = {};
-      const bnbHex = await rpcCall("eth_getBalance", [address, "latest"]);
-      if(bnbHex){
-        nextBal.BNB = hexToUnits(bnbHex, 18);
-      }
-      const paddedAddr = address.toLowerCase().replace(/^0x/, "").padStart(64, "0");
-      const balanceOfData = "0x70a08231" + paddedAddr;
-
+      const balanceOfData = "0x70a08231" + padAddr32(address);
       const syms = Object.keys(BSC_TOKENS);
-      for(let i = 0; i < syms.length; i++){
-        const sym = syms[i];
+
+      const tasks = syms.map(async (sym) => {
         const info = BSC_TOKENS[sym];
-        if(info && !info.native && info.addr){
+        if(!info) return;
+        if(info.native){
+          const bnbHex = await rpcCall("eth_getBalance", [address, "latest"]);
+          if(bnbHex) nextBal.BNB = hexToUnits(bnbHex, 18);
+        } else if(info.addr){
           const hexVal = await rpcCall("eth_call", [{ to: info.addr, data: balanceOfData }, "latest"]);
-          if(hexVal){
-            nextBal[sym] = hexToUnits(hexVal, info.decimals);
-          }
+          if(hexVal) nextBal[sym] = hexToUnits(hexVal, info.decimals);
         }
-      }
+      });
+
+      await Promise.allSettled(tasks);
 
       if(Object.keys(nextBal).length > 0){
         liveBal = Object.assign({}, liveBal, nextBal);
         liveChainMode = true;
-        renderAll();
+        refreshActiveNumbersOnly();
       }
-    } catch(e){}
+    } catch(e){
+    } finally {
+      isSyncingChain = false;
+    }
+  }
+
+  async function ensureTokenAllowance(tokenAddr, ownerAddr, spenderAddr, amountHex){
+    const allowanceData = "0xdd62ed3e" + padAddr32(ownerAddr) + padAddr32(spenderAddr);
+    const curHex = await rpcCall("eth_call", [{ to: tokenAddr, data: allowanceData }, "latest"]);
+    const curAllowance = curHex && curHex !== "0x" ? BigInt(curHex) : BigInt(0);
+    const needAmount = BigInt(amountHex);
+    if(curAllowance >= needAmount) return;
+
+    const maxApproveHex = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+    const approveCalldata = "0x095ea7b3" + padAddr32(spenderAddr) + maxApproveHex;
+    toast("Đang yêu cầu ví cấp quyền (Approve) token...");
+    const approveTxHash = await window.ethereum.request({
+      method: "eth_sendTransaction",
+      params: [{
+        from: ownerAddr,
+        to: tokenAddr,
+        data: approveCalldata
+      }]
+    });
+    addLog("Approve token Tx: " + String(approveTxHash).slice(0, 18) + "...");
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+
+  async function executeRealPancakeSwap(fromSym, toSym, amountNum, minOutNum, deadlineSec){
+    await ensureBscChain();
+    const fromInfo = BSC_TOKENS[fromSym];
+    const toInfo = BSC_TOKENS[toSym];
+    if(!fromInfo || !toInfo || (!fromInfo.native && !fromInfo.addr) || (!toInfo.native && !toInfo.addr)){
+      throw new Error("Cặp token này chưa có địa chỉ contract BEP-20 trên BNB Chain.");
+    }
+
+    const fromAddrForPath = fromInfo.native ? WBNB_ADDR : fromInfo.addr;
+    const toAddrForPath = toInfo.native ? WBNB_ADDR : toInfo.addr;
+    const path = [fromAddrForPath, toAddrForPath];
+    const deadlineHex = "0x" + Math.floor(Date.now() / 1000 + (deadlineSec || 1800)).toString(16);
+    const amountInHex = unitsToHex(amountNum, fromInfo.decimals);
+    const amountOutMinHex = unitsToHex(Math.max(0, minOutNum), toInfo.decimals);
+
+    const encodedPath =
+      "00000000000000000000000000000000000000000000000000000000000000a0" +
+      padUint256Hex(deadlineHex) +
+      "0000000000000000000000000000000000000000000000000000000000000080" +
+      padAddr32(st.addr) +
+      "0000000000000000000000000000000000000000000000000000000000000002" +
+      padAddr32(path[0]) +
+      padAddr32(path[1]);
+
+    if(fromInfo.native && !toInfo.native){
+      // swapExactETHForTokens(uint amountOutMin, address[] calldata path, address to, uint deadline)
+      const selector = "0x7ff36ab5";
+      const data = selector + padUint256Hex(amountOutMinHex) + encodedPath;
+      toast("Đang gửi lệnh Swap BNB -> " + toSym + " qua Pancake Router...");
+      return await window.ethereum.request({
+        method: "eth_sendTransaction",
+        params: [{
+          from: st.addr,
+          to: PANCAKE_ROUTER_V2,
+          value: amountInHex,
+          data: data
+        }]
+      });
+    }
+
+    await ensureTokenAllowance(fromInfo.addr, st.addr, PANCAKE_ROUTER_V2, amountInHex);
+
+    if(!fromInfo.native && toInfo.native){
+      // swapExactTokensForETH(uint amountIn, uint amountOutMin, address[] calldata path, address to, uint deadline)
+      const selector = "0x18cbafe5";
+      const data = selector + padUint256Hex(amountInHex) + padUint256Hex(amountOutMinHex) + encodedPath;
+      toast("Đang gửi lệnh Swap " + fromSym + " -> BNB qua Pancake Router...");
+      return await window.ethereum.request({
+        method: "eth_sendTransaction",
+        params: [{
+          from: st.addr,
+          to: PANCAKE_ROUTER_V2,
+          data: data
+        }]
+      });
+    }
+
+    // swapExactTokensForTokens(uint amountIn, uint amountOutMin, address[] calldata path, address to, uint deadline)
+    const selector = "0x38ed1739";
+    const data = selector + padUint256Hex(amountInHex) + padUint256Hex(amountOutMinHex) + encodedPath;
+    toast("Đang gửi lệnh Swap " + fromSym + " -> " + toSym + " qua Pancake Router...");
+    return await window.ethereum.request({
+      method: "eth_sendTransaction",
+      params: [{
+        from: st.addr,
+        to: PANCAKE_ROUTER_V2,
+        data: data
+      }]
+    });
   }
 
   function applyTheme(){
@@ -1497,13 +1674,31 @@ body.dark-mode .wal-hero {
     const fCur = el("selFromTok").value;
     const tCur = el("selToTok").value;
     const sCur = el("selSpotSym").value;
-    el("selFromTok").innerHTML = all.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
-    el("selToTok").innerHTML = all.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
-    el("selSpotSym").innerHTML = ["BNB", "ETH", "BTC", "SOL", "NVDA", "TSLA"].map((s) => '<option value="' + s + '">' + s + '/USDT</option>').join("");
+    const fromHtml = all.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
+    const spotHtml = ["BNB", "ETH", "BTC", "SOL", "NVDA", "TSLA"].map((s) => '<option value="' + s + '">' + s + '/USDT</option>').join("");
+    if(el("selFromTok").innerHTML !== fromHtml) el("selFromTok").innerHTML = fromHtml;
+    if(el("selToTok").innerHTML !== fromHtml) el("selToTok").innerHTML = fromHtml;
+    if(el("selSpotSym").innerHTML !== spotHtml) el("selSpotSym").innerHTML = spotHtml;
     el("selFromTok").value = fCur && PRICES[fCur] ? fCur : "BNB";
     el("selToTok").value = tCur && PRICES[tCur] ? tCur : "CAKE";
     el("selSpotSym").value = sCur && PRICES[sCur] ? sCur : "BNB";
     syncPickerLogos();
+  }
+
+  function selectTokenForSwap(sym){
+    if(!sym || !PRICES[sym]) return;
+    haptic();
+    populateSelects();
+    const curFrom = el("selFromTok").value || "BNB";
+    if(curFrom === sym){
+      el("selToTok").value = sym === "USDT" ? "BNB" : "USDT";
+    } else {
+      el("selToTok").value = sym;
+    }
+    st.mode = "swap";
+    document.querySelectorAll(".mode-pill").forEach((x) => x.classList.toggle("active", x.dataset.mode === "swap"));
+    switchPage("swap");
+    toast("Đã chọn " + sym + " để hoán đổi.");
   }
 
   function renderSwap(){
@@ -1529,7 +1724,9 @@ body.dark-mode .wal-hero {
     el("gasNoticeRow").classList.toggle("hidden", activeBnbBal >= 0.005);
 
     el("btnTopConnect").textContent = st.connected ? (st.walletProvider || st.acct) : "Connect";
-    if(!st.connected){
+    if(isSwappingNow){
+      el("btnExecSwap").textContent = "Đang xử lý...";
+    } else if(!st.connected){
       el("btnExecSwap").textContent = "Connect Wallet";
     } else if(amt <= 0){
       el("btnExecSwap").textContent = "Nhập số lượng";
@@ -1551,7 +1748,7 @@ body.dark-mode .wal-hero {
         if(!ord) return;
         st.bal[ord.from] = (st.bal[ord.from] || 0) + ord.amt;
         st.orders.splice(parseInt(b.dataset.cancelOrd, 10), 1);
-        save(); renderAll();
+        save(); refreshActiveNumbersOnly();
         toast("Đã hủy lệnh và hoàn " + ord.amt + " " + ord.from);
       };
     });
@@ -1632,23 +1829,36 @@ body.dark-mode .wal-hero {
       : '';
 
     el("rwaListRows").innerHTML = fBadge + (list.length ? list.map((r) =>
-      '<div class="list-row"><div style="display:flex;align-items:center;gap:7px;min-width:0;"><button class="btn-sm-soft" data-fav-rwa="' + r.sym + '" style="padding:3px 7px;" type="button">' + (st.favs[r.sym] ? "★" : "☆") + '</button>' + renderAssetIcon(r.sym, r.sym) + '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong>' + r.name + '</strong> <span style="color:var(--muted);">(' + r.sym + ')</span></span></div><div style="text-align:right;flex-shrink:0;"><strong>$' + r.px.toFixed(2) + '</strong><div class="' + (r.up ? "up" : "dn") + '" style="font-size:10px;font-weight:800;">' + r.chg + '</div></div><button class="btn-sm-teal" data-buy-rwa="' + r.sym + '" style="flex-shrink:0;" type="button">⚡ Buy</button></div>'
+      '<div class="list-row asset-tap" data-open-swap="' + r.sym + '"><div style="display:flex;align-items:center;gap:7px;min-width:0;"><button class="btn-sm-soft" data-fav-rwa="' + r.sym + '" style="padding:3px 7px;" type="button">' + (st.favs[r.sym] ? "★" : "☆") + '</button>' + renderAssetIcon(r.sym, r.sym) + '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong>' + r.name + '</strong> <span style="color:var(--muted);">(' + r.sym + ')</span></span></div><div style="text-align:right;flex-shrink:0;"><strong>$' + r.px.toFixed(2) + '</strong><div class="' + (r.up ? "up" : "dn") + '" style="font-size:10px;font-weight:800;">' + r.chg + '</div></div><button class="btn-sm-teal" data-buy-rwa="' + r.sym + '" style="flex-shrink:0;" type="button">⚡ Buy</button></div>'
     ).join("") : '<div style="font-size:12px;color:var(--muted);">Không có mục khớp bộ lọc hiện tại.</div>');
 
-    document.querySelectorAll("[data-fav-rwa]").forEach((b) => {
-      b.onclick = () => { st.favs[b.dataset.favRwa] = !st.favs[b.dataset.favRwa]; save(); renderRwa(); };
+    document.querySelectorAll("[data-open-swap]").forEach((row) => {
+      row.onclick = (e) => {
+        if(e.target.closest("[data-fav-rwa]") || e.target.closest("[data-buy-rwa]")) return;
+        selectTokenForSwap(row.dataset.openSwap);
+      };
     });
+
+    document.querySelectorAll("[data-fav-rwa]").forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        st.favs[b.dataset.favRwa] = !st.favs[b.dataset.favRwa];
+        save(); renderRwa();
+      };
+    });
+
     document.querySelectorAll("[data-buy-rwa]").forEach((b) => {
-      b.onclick = () => {
+      b.onclick = (e) => {
+        e.stopPropagation();
         const sym = b.dataset.buyRwa;
         const usd = parseFloat(el("inpRwaUsd").value) || 0;
         const unitPx = PRICES[sym] || 1;
-        if(usd <= 0 || (st.bal.USDT || 0) < usd){ toast("Không đủ USDT để mua " + sym); return; }
-        st.bal.USDT -= usd;
+        if(usd <= 0 || getActiveBal("USDT") < usd){ toast("Không đủ USDT để mua " + sym); return; }
+        st.bal.USDT = Math.max(0, (st.bal.USDT || 0) - usd);
         st.bal[sym] = (st.bal[sym] || 0) + usd / unitPx;
         st.batter = (st.batter || 0) + 5;
         addLog("Mua " + sym + " ($" + usd + ") · +5 Batter");
-        save(); renderAll();
+        save(); refreshActiveNumbersOnly();
         toast("Đã mua " + sym + " trị giá $" + usd + " (+5 Batter)");
       };
     });
@@ -1668,7 +1878,7 @@ body.dark-mode .wal-hero {
         st.bal.CAKE = (st.bal.CAKE || 0) + it.bonusCake;
         st.earns.splice(i, 1);
         addLog("Nhận Earn +" + it.usdt + " USDT & +" + it.bonusCake.toFixed(2) + " CAKE");
-        save(); renderAll();
+        save(); refreshActiveNumbersOnly(); renderEarn();
         toast("Đã nhận gốc và thưởng CAKE!");
       };
     });
@@ -1695,8 +1905,12 @@ body.dark-mode .wal-hero {
       const rows = Object.keys(PRICES).filter((k) => getActiveBal(k) > 0 || ["BNB", "CAKE", "USDT"].includes(k));
       el("portSubContent").innerHTML = sigBox + (rows.length ? rows.map((k) => {
         const bVal = getActiveBal(k);
-        return '<div class="list-row"><div style="display:flex;align-items:center;gap:8px;">' + renderAssetIcon(k, k) + '<strong>' + k + '</strong></div><span>' + bVal.toFixed(4) + ' <span style="color:var(--muted);">(~$' + (bVal * PRICES[k]).toFixed(2) + ')</span></span></div>';
+        return '<div class="list-row asset-tap" data-open-swap="' + k + '"><div style="display:flex;align-items:center;gap:8px;">' + renderAssetIcon(k, k) + '<strong>' + k + '</strong></div><span>' + bVal.toFixed(4) + ' <span style="color:var(--muted);">(~$' + (bVal * PRICES[k]).toFixed(2) + ')</span></span></div>';
       }).join("") : '<div style="text-align:center;padding:14px;color:var(--muted);">🐰 Chưa có token nào</div>');
+
+      document.querySelectorAll("#portSubContent [data-open-swap]").forEach((row) => {
+        row.onclick = () => selectTokenForSwap(row.dataset.openSwap);
+      });
     } else if(st.portSub === "liquidity"){
       el("portSubContent").innerHTML = st.lps.length
         ? st.lps.map((lp, idx) => '<div class="list-row"><div><strong>' + lp.pair + '</strong><div style="font-size:10px;color:var(--muted);">' + lp.usdt + ' USDT + ' + lp.bnb + ' BNB · APR ' + lp.apr + '</div></div><button class="btn-sm-pink" data-rm-lp="' + idx + '" type="button">Rút</button></div>').join("")
@@ -1710,7 +1924,7 @@ body.dark-mode .wal-hero {
           st.bal.BNB = (st.bal.BNB || 0) + lp.bnb;
           st.lps.splice(i, 1);
           addLog("Rút " + lp.pair);
-          save(); renderAll();
+          save(); refreshActiveNumbersOnly(); renderPortfolio();
           toast("Đã rút thanh khoản về ví.");
         };
       });
@@ -1725,7 +1939,12 @@ body.dark-mode .wal-hero {
     el("morePopover").classList.add("hidden");
     document.querySelectorAll(".page-sec").forEach((s) => s.classList.toggle("hidden", s.id !== "sec-" + sec));
     document.querySelectorAll(".bottom-nav .nav-b[data-sec]").forEach((b) => b.classList.toggle("active", b.dataset.sec === sec));
-    renderAll();
+    populateSelects();
+    if(sec === "swap") renderSwap();
+    else if(sec === "trade") renderSpot();
+    else if(sec === "stocks") renderRwa();
+    else if(sec === "earn") renderEarn();
+    else if(sec === "portfolio") renderPortfolio();
   }
 
   function openSheet(title, html){
@@ -1987,7 +2206,7 @@ body.dark-mode .wal-hero {
         st.connected = true;
         liveChainMode = false;
         addLog("Tạo ví mới: " + st.acct + " (" + st.addr.slice(0, 8) + "...)");
-        save(); renderAll(); openWalletHubSheet(); toast("Đã tạo ví mới: " + st.acct);
+        save(); refreshActiveNumbersOnly(); openWalletHubSheet(); toast("Đã tạo ví mới: " + st.acct);
       };
       const wa = el("btnAddWatchWal"); if(wa) wa.onclick = () => {
         openSheet("← Thêm ví chỉ xem",
@@ -2000,7 +2219,7 @@ body.dark-mode .wal-hero {
             if(!a){ toast("Nhập địa chỉ ví trước."); return; }
             st.addr = a; st.acct = "Ví chỉ xem";
             addLog("Thêm ví chỉ xem: " + a.slice(0, 10) + "...");
-            save(); renderAll();
+            save(); refreshActiveNumbersOnly();
             if(/^0x[a-fA-F0-9]{40}$/.test(a)) syncOnchainBalances(a);
             openWalletHubSheet(); toast("Đã cập nhật ví chỉ xem.");
           };
@@ -2017,7 +2236,7 @@ body.dark-mode .wal-hero {
             if(!phrase){ toast("Nhập cụm từ khôi phục trước."); return; }
             st.seedPhrase = phrase; st.acct = "Ví đã nhập"; st.connected = true;
             addLog("Nhập ví mới bằng cụm từ khôi phục");
-            save(); renderAll(); openWalletHubSheet(); toast("Đã nhập ví mới trên thiết bị.");
+            save(); refreshActiveNumbersOnly(); openWalletHubSheet(); toast("Đã nhập ví mới trên thiết bị.");
           };
         }, 0);
       };
@@ -2032,7 +2251,7 @@ body.dark-mode .wal-hero {
             if(!v){ toast("Nhập khóa riêng tư trước."); return; }
             st.acct = "Ví khóa riêng tư"; st.connected = true;
             addLog("Nhập ví bằng khóa riêng tư");
-            save(); renderAll(); openWalletHubSheet(); toast("Đã lưu ví khóa riêng tư.");
+            save(); refreshActiveNumbersOnly(); openWalletHubSheet(); toast("Đã lưu ví khóa riêng tư.");
           };
         }, 0);
       };
@@ -2104,7 +2323,7 @@ body.dark-mode .wal-hero {
             const v = (el("inpNewWalLabel").value || "").trim();
             if(!v){ toast("Nhãn ví không được trống."); return; }
             st.acct = v; addLog("Đổi nhãn ví thành: " + v);
-            save(); renderAll(); openWalletHubSheet(); toast("Đã đổi nhãn thành " + v);
+            save(); refreshActiveNumbersOnly(); openWalletHubSheet(); toast("Đã đổi nhãn thành " + v);
           };
         }, 0);
       };
@@ -2114,11 +2333,11 @@ body.dark-mode .wal-hero {
       const pr = el("btnWalPrivacy"); if(pr) pr.onclick = openPrivacySecuritySheet;
       const cc = el("btnClearCache"); if(cc) cc.onclick = () => {
         st.logs = ["Đã xóa bộ nhớ đệm lúc " + new Date().toLocaleTimeString()];
-        save(); renderAll(); toast("Đã xóa bộ nhớ đệm ứng dụng.");
+        save(); refreshActiveNumbersOnly(); toast("Đã xóa bộ nhớ đệm ứng dụng.");
       };
       const ab = el("btnAboutApp"); if(ab) ab.onclick = () => {
         openSheet("ⓘ Về chúng tôi",
-          '<p style="margin-top:0;"><strong>Pancake Mobile SuperApp</strong> (Bản PWA/Web kết hợp đọc số dư BNB Chain & mô phỏng).</p>' +
+          '<p style="margin-top:0;"><strong>Pancake Mobile SuperApp</strong> (Bản PWA/Web kết nối ví thật BNB Chain & Pancake Router v2).</p>' +
           '<div style="color:var(--muted);">Device ID: ' + DEV_ID + '<br>Lưu trữ cục bộ riêng biệt cho từng thiết bị.</div>'
         );
       };
@@ -2128,7 +2347,7 @@ body.dark-mode .wal-hero {
         st = freshState();
         liveChainMode = false;
         liveBal = {};
-        save(); renderAll(); closeSheet();
+        save(); switchPage("swap"); closeSheet();
         toast("Đã xóa ví trên thiết bị và tạo lại trạng thái mới.");
       };
     }, 0);
@@ -2150,7 +2369,9 @@ body.dark-mode .wal-hero {
           sigHex = await window.ethereum.request({ method: "personal_sign", params: [msg, addr] });
         }
       }
-    } catch(e){}
+    } catch(e){
+      toast("Ví từ chối ký hoặc chưa mở được — kiểm tra ứng dụng ví của bạn.");
+    }
 
     if(!addr || !/^0x[a-fA-F0-9]{40}$/.test(addr)){
       const rnd = Array.from({length: 40}, () => Math.floor(Math.random()*16).toString(16)).join("");
@@ -2166,10 +2387,10 @@ body.dark-mode .wal-hero {
     st.lastSig = sigHex.slice(0, 22) + "...";
     st.signedAt = new Date().toLocaleTimeString();
     addLog("Xác nhận & ký ví " + providerName + " (" + addr.slice(0,8) + "...)");
-    save(); renderAll(); closeSheet();
+    save(); refreshActiveNumbersOnly(); closeSheet();
 
     if(realProviderUsed || /^0x[a-fA-F0-9]{40}$/.test(addr)){
-      await syncOnchainBalances(addr);
+      syncOnchainBalances(addr);
     }
     toast("Đã ký & lưu kết nối ví " + providerName);
   }
@@ -2251,7 +2472,7 @@ body.dark-mode .wal-hero {
       const dis = el("btnDisconnectWc"); if(dis) dis.onclick = () => {
         st.connected = false; st.walletProvider = "";
         liveChainMode = false;
-        save(); renderAll(); closeSheet(); toast("Đã ngắt kết nối ví.");
+        save(); refreshActiveNumbersOnly(); closeSheet(); toast("Đã ngắt kết nối ví.");
       };
     }, 0);
   }
@@ -2279,11 +2500,11 @@ body.dark-mode .wal-hero {
       );
       setTimeout(() => {
         const b = el("btnBuyTicket"); if(b) b.onclick = () => {
-          if((st.bal.USDT || 0) < 5){ toast("Cần ít nhất 5 USDT"); return; }
-          st.bal.USDT -= 5;
+          if(getActiveBal("USDT") < 5){ toast("Cần ít nhất 5 USDT"); return; }
+          st.bal.USDT = Math.max(0, (st.bal.USDT || 0) - 5);
           const code = Math.floor(100000 + Math.random() * 900000);
           addLog("Mua vé Lottery #" + code);
-          save(); renderAll(); closeSheet(); toast("Đã mua vé #" + code);
+          save(); refreshActiveNumbersOnly(); closeSheet(); toast("Đã mua vé #" + code);
         };
       }, 0);
       return;
@@ -2293,16 +2514,6 @@ body.dark-mode .wal-hero {
       '<div><strong>Device ID:</strong> ' + DEV_ID + '</div>' +
       '<p style="color:var(--muted);">Phân hệ ' + hub + ' đã sẵn sàng trong ứng dụng siêu app di động và tách biệt hoàn toàn giữa các người dùng.</p>'
     );
-  }
-
-  function renderAll(){
-    applyTheme();
-    populateSelects();
-    renderSwap();
-    renderSpot();
-    renderRwa();
-    renderEarn();
-    renderPortfolio();
   }
 
   document.querySelectorAll(".bottom-nav .nav-b[data-sec]").forEach((b) => b.onclick = () => switchPage(b.dataset.sec));
@@ -2322,7 +2533,7 @@ body.dark-mode .wal-hero {
   el("btnGetBnbGas").onclick = () => {
     st.bal.BNB = (st.bal.BNB || 0) + 0.5;
     addLog("Nhận +0.5 BNB phí mạng");
-    save(); renderAll(); toast("Đã cấp +0.5 BNB phí mạng.");
+    save(); refreshActiveNumbersOnly(); toast("Đã cấp +0.5 BNB phí mạng.");
   };
 
   document.querySelectorAll("#stocksClassTabs .sub-pill").forEach((b) => {
@@ -2335,11 +2546,11 @@ body.dark-mode .wal-hero {
   el("btnSortPrice").onclick = () => { st.sortAsc = !st.sortAsc; save(); renderRwa(); toast(st.sortAsc ? "Sắp xếp giá thấp -> cao" : "Sắp xếp mặc định"); };
   el("selPoolChain").onchange = () => { st.poolChain = el("selPoolChain").value; save(); renderRwa(); };
   el("btnAddDemoLp").onclick = () => {
-    if((st.bal.USDT || 0) < 100){ toast("Cần ít nhất 100 USDT để thêm LP"); return; }
-    st.bal.USDT -= 100;
+    if(getActiveBal("USDT") < 100){ toast("Cần ít nhất 100 USDT để thêm LP"); return; }
+    st.bal.USDT = Math.max(0, (st.bal.USDT || 0) - 100);
     st.lps.unshift({ pair: "CAKE/USDT LP", usdt: 100, bnb: 0, apr: "22.6%" });
     addLog("Thêm vị thế CAKE/USDT LP (100 USDT)");
-    save(); renderAll(); toast("Đã thêm vị thế LP (xem ở Danh mục -> Vị thế LP).");
+    save(); refreshActiveNumbersOnly(); toast("Đã thêm vị thế LP (xem ở Danh mục -> Vị thế LP).");
   };
 
   el("btnPortSwap").onclick = () => switchPage("swap");
@@ -2351,14 +2562,33 @@ body.dark-mode .wal-hero {
       '<button class="btn-sm-teal" style="width:100%;padding:10px;" id="btnDoSend" type="button">Gửi ngay</button>'
     );
     setTimeout(() => {
-      const ds = el("btnDoSend"); if(ds) ds.onclick = () => {
+      const ds = el("btnDoSend"); if(ds) ds.onclick = async () => {
         const to = (el("inpSendTo").value || "").trim();
         const amt = parseFloat(el("inpSendAmt").value) || 0;
         if(!to || amt <= 0){ toast("Nhập địa chỉ và số lượng > 0"); return; }
+        if(liveChainMode && window.ethereum && typeof window.ethereum.request === "function" && /^0x[a-fA-F0-9]{40}$/.test(to)){
+          try {
+            await ensureBscChain();
+            const usdtInfo = BSC_TOKENS.USDT;
+            const amtHex = unitsToHex(amt, usdtInfo.decimals);
+            const transferData = "0xa9059cbb" + padAddr32(to) + padUint256Hex(amtHex);
+            const txHash = await window.ethereum.request({
+              method: "eth_sendTransaction",
+              params: [{ from: st.addr, to: usdtInfo.addr, data: transferData }]
+            });
+            addLog("Gửi on-chain " + amt + " USDT · Tx: " + String(txHash).slice(0, 16) + "...");
+            save(); syncOnchainBalances(st.addr); closeSheet();
+            toast("Đã gửi " + amt + " USDT trên BNB Chain");
+            return;
+          } catch(e){
+            toast("Giao dịch gửi USDT bị hủy hoặc lỗi.");
+            return;
+          }
+        }
         if((st.bal.USDT || 0) < amt){ toast("Không đủ USDT"); return; }
         st.bal.USDT -= amt;
         addLog("Gửi " + amt + " USDT tới " + to.slice(0, 10) + "...");
-        save(); renderAll(); closeSheet(); toast("Đã gửi " + amt + " USDT");
+        save(); refreshActiveNumbersOnly(); closeSheet(); toast("Đã gửi " + amt + " USDT");
       };
     }, 0);
   };
@@ -2378,55 +2608,73 @@ body.dark-mode .wal-hero {
   el("btnPortManageWallet").onclick = openWalletHubSheet;
 
   el("btnExecSwap").onclick = async () => {
-    if(!st.connected){ openConnectWalletSheet(); return; }
-    const f = el("selFromTok").value, t = el("selToTok").value;
-    const amt = parseFloat(el("inpFromAmt").value) || 0;
-    const steps = parseInt(el("inpTwapSteps").value, 10) || 4;
-    if(f === t || amt <= 0){ toast("Chọn 2 token khác nhau và nhập số lượng > 0"); return; }
-
-    if(liveChainMode && window.ethereum && typeof window.ethereum.request === "function" && f === "BNB"){
-      try {
-        await ensureBscChain();
-        const weiBig = BigInt(Math.floor(amt * 1e18));
-        const weiHex = "0x" + weiBig.toString(16);
-        const txHash = await window.ethereum.request({
-          method: "eth_sendTransaction",
-          params: [{
-            from: st.addr,
-            to: st.addr,
-            value: weiHex
-          }]
-        });
-        st.batter = (st.batter || 0) + 15;
-        addLog("On-chain Tx: " + String(txHash).slice(0, 18) + "... · +15 Batter");
-        save();
-        await syncOnchainBalances(st.addr);
-        renderAll();
-        toast("Đã gửi giao dịch thật trên BNB Chain: " + String(txHash).slice(0, 14) + "...");
-        return;
-      } catch(txErr){
-        toast("Giao dịch ví bị hủy hoặc lỗi mạng.");
+    if(isSwappingNow) return;
+    try {
+      if(!st.connected){
+        openConnectWalletSheet();
+        toast("Vui lòng kết nối ví trước khi hoán đổi.");
         return;
       }
-    }
+      const f = el("selFromTok").value, t = el("selToTok").value;
+      const amt = parseFloat(el("inpFromAmt").value) || 0;
+      const steps = parseInt(el("inpTwapSteps").value, 10) || 4;
+      if(!f || !t || f === t){
+        toast("Vui lòng chọn 2 token khác nhau.");
+        return;
+      }
+      if(amt <= 0){
+        toast("Vui lòng nhập số lượng lớn hơn 0 trước khi bấm Swap.");
+        return;
+      }
 
-    if((st.bal[f] || 0) < amt){ toast("Số dư " + f + " không đủ"); return; }
-    if(st.mode === "limit" || st.mode === "twap"){
+      isSwappingNow = true;
+      el("btnExecSwap").disabled = true;
+      renderSwap();
+
+      const estOut = ((amt * (PRICES[f] || 1)) / (PRICES[t] || 1)) * (1 - st.slip / 100) * 0.9975;
+      const minOut = estOut * (1 - st.slip / 100);
+
+      if(window.ethereum && typeof window.ethereum.request === "function" && /^0x[a-fA-F0-9]{40}$/.test(st.addr) && BSC_TOKENS[f] && BSC_TOKENS[t]){
+        if(getActiveBal(f) < amt){
+          toast("Số dư " + f + " không đủ " + amt + " " + f + ".");
+          return;
+        }
+        const txHash = await executeRealPancakeSwap(f, t, amt, minOut, (st.deadlineMin || 30) * 60);
+        st.batter = (st.batter || 0) + 15;
+        addLog("Pancake Swap " + amt + " " + f + " → " + t + " · Tx: " + String(txHash).slice(0, 18) + "...");
+        save();
+        syncOnchainBalances(st.addr);
+        toast("Giao dịch Swap thành công · Hash: " + String(txHash).slice(0, 16) + "...");
+        return;
+      }
+
+      if((st.bal[f] || 0) < amt){
+        toast("Số dư " + f + " không đủ (hiện có " + (st.bal[f] || 0).toFixed(4) + " " + f + ").");
+        return;
+      }
+      if(st.mode === "limit" || st.mode === "twap"){
+        st.bal[f] -= amt;
+        st.orders.unshift({ mode: st.mode, from: f, to: t, amt, steps: st.mode === "twap" ? steps : undefined });
+        st.batter = (st.batter || 0) + 10;
+        addLog("Tạo lệnh " + st.mode.toUpperCase() + " " + amt + " " + f + " → " + t + " · +10 Batter");
+        save(); refreshActiveNumbersOnly();
+        toast("Đã đưa lệnh " + st.mode.toUpperCase() + " vào danh sách chờ (+10 Batter)");
+        return;
+      }
       st.bal[f] -= amt;
-      st.orders.unshift({ mode: st.mode, from: f, to: t, amt, steps: st.mode === "twap" ? steps : undefined });
-      st.batter = (st.batter || 0) + 10;
-      addLog("Tạo lệnh " + st.mode.toUpperCase() + " " + amt + " " + f + " → " + t + " · +10 Batter");
-      save(); renderAll();
-      toast("Đã đưa lệnh " + st.mode.toUpperCase() + " vào danh sách chờ (+10 Batter)");
-      return;
+      st.bal[t] = (st.bal[t] || 0) + estOut;
+      st.batter = (st.batter || 0) + 15;
+      addLog("Swap " + amt + " " + f + " → " + estOut.toFixed(4) + " " + t + " · +15 Batter");
+      save(); refreshActiveNumbersOnly();
+      toast("Swap thành công +" + estOut.toFixed(4) + " " + t + " (+15 Batter)");
+    } catch(err){
+      const msg = (err && (err.shortMessage || err.message)) ? String(err.shortMessage || err.message) : "Giao dịch bị hủy hoặc lỗi kết nối ví.";
+      toast("Thông báo Swap: " + msg.slice(0, 130));
+    } finally {
+      isSwappingNow = false;
+      el("btnExecSwap").disabled = false;
+      renderSwap();
     }
-    const out = ((amt * (PRICES[f] || 1)) / (PRICES[t] || 1)) * (1 - st.slip / 100) * 0.9975;
-    st.bal[f] -= amt;
-    st.bal[t] = (st.bal[t] || 0) + out;
-    st.batter = (st.batter || 0) + 15;
-    addLog("Swap " + amt + " " + f + " → " + out.toFixed(4) + " " + t + " · +15 Batter");
-    save(); renderAll();
-    toast("Swap thành công +" + out.toFixed(4) + " " + t + " (+15 Batter)");
   };
 
   el("btnRunOrders").onclick = () => {
@@ -2437,7 +2685,7 @@ body.dark-mode .wal-hero {
       addLog("Khớp lệnh +" + got.toFixed(4) + " " + o.to);
     });
     st.orders = [];
-    save(); renderAll();
+    save(); refreshActiveNumbersOnly();
     toast("Đã khớp toàn bộ lệnh chờ");
   };
 
@@ -2482,14 +2730,10 @@ body.dark-mode .wal-hero {
   el("inpLimitPx").oninput = renderSwap;
   el("inpTopSearch").oninput = renderRwa;
 
-  el("btnSimTick").onclick = () => {
-    Object.keys(PRICES).forEach((k) => {
-      if(k !== "USDT" && k !== "USDC" && k !== "USDG" && k !== "USD1"){
-        PRICES[k] = Number((PRICES[k] * (1 + (Math.random() - 0.48) * 0.02)).toFixed(3));
-      }
-    });
-    renderAll();
-    toast("Đã cập nhật biến động giá mô phỏng");
+  el("btnSimTick").onclick = async () => {
+    toast("Đang cập nhật giá thị trường...");
+    await fetchLiveMarketPrices();
+    toast("Đã cập nhật giá thị trường.");
   };
 
   function spotTrade(isBuy){
@@ -2508,7 +2752,7 @@ body.dark-mode .wal-hero {
       st.bal[sym] -= q; st.bal.USDT = (st.bal.USDT || 0) + usd;
       addLog("Sell " + q.toFixed(4) + " " + sym);
     }
-    save(); renderAll(); toast("Đã khớp lệnh trên " + sym);
+    save(); refreshActiveNumbersOnly(); toast("Đã khớp lệnh trên " + sym);
   }
   el("btnBuySpot").onclick = () => spotTrade(true);
   el("btnSellSpot").onclick = () => spotTrade(false);
@@ -2521,7 +2765,7 @@ body.dark-mode .wal-hero {
     st.bal.USDT -= v;
     st.earns.unshift({ usdt: v, bonusCake: (v * 0.12) / (PRICES.CAKE || 2.4), label });
     addLog("Gửi Earn " + v + " USDT");
-    save(); renderAll(); toast("Đã mở gói Earn");
+    save(); refreshActiveNumbersOnly(); renderEarn(); toast("Đã mở gói Earn");
   };
 
   document.querySelectorAll("#tfBar .tf-btn").forEach((b) => {
@@ -2535,14 +2779,22 @@ body.dark-mode .wal-hero {
     st.bal.USDT = (st.bal.USDT || 0) + 1000;
     st.bal.BNB = (st.bal.BNB || 0) + 2;
     addLog("Nhận +1,000 USDT & +2 BNB");
-    save(); renderAll(); toast("Đã cấp +1,000 USDT & +2 BNB");
+    save(); refreshActiveNumbersOnly(); if(st.sec === "portfolio") renderPortfolio(); toast("Đã cấp +1,000 USDT & +2 BNB");
   };
 
   el("btnExportState").onclick = () => {
     openSheet("Sao lưu dữ liệu ví (JSON)", '<textarea class="in-field" rows="6" readonly>' + JSON.stringify(st) + '</textarea>');
   };
 
-  renderAll();
+  applyTheme();
+  populateSelects();
+  renderSwap();
+  renderSpot();
+  renderRwa();
+  renderEarn();
+  renderPortfolio();
+
+  fetchLiveMarketPrices();
   if(st.connected && /^0x[a-fA-F0-9]{40}$/.test(st.addr)){
     syncOnchainBalances(st.addr);
   }

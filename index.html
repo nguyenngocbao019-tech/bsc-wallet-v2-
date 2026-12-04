@@ -519,30 +519,6 @@ button:active { transform: scale(0.98); }
   border-bottom: 1px solid var(--border);
 }
 .switch-row:last-child { border-bottom: 0; }
-.sw-pill {
-  width: 46px;
-  height: 26px;
-  border-radius: 999px;
-  border: 0;
-  background: #cbd5e1;
-  position: relative;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 0.2s;
-}
-.sw-pill.on { background: var(--green); }
-.sw-knob {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #ffffff;
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  transition: transform 0.2s;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-}
-.sw-pill.on .sw-knob { transform: translateX(20px); }
 
 .wc-grid {
   display: grid;
@@ -757,7 +733,7 @@ body.dark-mode .wal-hero {
   <div class="promo-banner" id="topPromoBanner">
     <div>
       <div class="promo-title">BNB Smart Chain · DEX Full On-Chain</div>
-      <div class="promo-sub">Kết nối ví thật, đọc số dư BEP-20, lấy báo giá & swap qua Router.</div>
+      <div class="promo-sub">Kết nối ví thật, đọc số dư BEP-20, báo giá đa RPC & swap qua Router.</div>
       <button class="promo-cta" id="btnPromoGetApp" type="button">Làm mới số dư</button>
     </div>
     <button class="promo-x" id="btnCloseTopBanner" type="button">×</button>
@@ -1045,7 +1021,13 @@ body.dark-mode .wal-hero {
 (function(){
   const BSC_CHAIN_ID = 56;
   const BSC_CHAIN_HEX = "0x38";
-  const BSC_RPC = "https://bsc-dataseed.binance.org/";
+  const BSC_RPCS = [
+    "https://bsc-dataseed1.binance.org/",
+    "https://bsc-dataseed2.binance.org/",
+    "https://bsc-dataseed.binance.org/",
+    "https://bsc-dataseed1.defibit.io/",
+    "https://bsc-dataseed1.ninicoin.io/"
+  ];
 
   const PANCAKE_SMART_ROUTER = "0x13f4EA83D0bd40E75C8222255bc855a974568Dd4";
   const PANCAKE_V2_ROUTER = "0x10ED43C718714eb63d5aA57B78B54704E256024E";
@@ -1076,7 +1058,7 @@ body.dark-mode .wal-hero {
 
   const TRACKERS = [
     { name: "Mạng chính", px: "BNB Chain", chg: "ID: 56", up: true },
-    { name: "Báo giá",    px: "V2 Router", chg: "Live",   up: true },
+    { name: "Báo giá",    px: "V2 Router", chg: "Multi-RPC", up: true },
     { name: "Thực thi",   px: "Smart Rtr", chg: "BSC",    up: true }
   ];
 
@@ -1099,7 +1081,7 @@ body.dark-mode .wal-hero {
   function el(id){ return document.getElementById(id); }
   function toast(msg){ const t = el("statusToast"); if(t) t.textContent = msg; }
 
-  const PREF_KEY = "bsc_superapp_full_prefs";
+  const PREF_KEY = "bsc_superapp_full_prefs_v2";
 
   let st = {
     acct: "Ví Web3",
@@ -1167,11 +1149,25 @@ body.dark-mode .wal-hero {
     return typeof window.ethers !== "undefined" && typeof window.ethers.JsonRpcProvider === "function";
   }
 
+  async function withFallbackRpc(fn){
+    if(!hasEthers()) throw new Error("ethers.js chưa tải xong");
+    let lastErr = null;
+    for(let i = 0; i < BSC_RPCS.length; i++){
+      try {
+        const prov = new window.ethers.JsonRpcProvider(BSC_RPCS[i], BSC_CHAIN_ID, { staticNetwork: true });
+        return await fn(prov, BSC_RPCS[i]);
+      } catch(err){
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error("Tất cả RPC đều không phản hồi");
+  }
+
   function getReadProvider(){
     if(window.ethereum && hasEthers()){
       return new window.ethers.BrowserProvider(window.ethereum);
     }
-    return new window.ethers.JsonRpcProvider(BSC_RPC);
+    return new window.ethers.JsonRpcProvider(BSC_RPCS[0], BSC_CHAIN_ID, { staticNetwork: true });
   }
 
   async function ensureBscNetwork(){
@@ -1196,7 +1192,7 @@ body.dark-mode .wal-hero {
             chainId: BSC_CHAIN_HEX,
             chainName: "BNB Smart Chain",
             nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
-            rpcUrls: [BSC_RPC],
+            rpcUrls: [BSC_RPCS[0], BSC_RPCS[2]],
             blockExplorerUrls: ["https://bscscan.com"]
           }]
         });
@@ -1218,26 +1214,29 @@ body.dark-mode .wal-hero {
       return;
     }
     try {
-      const provider = getReadProvider();
-      const net = await provider.getNetwork();
-      st.chainId = Number(net.chainId);
+      let cid = st.chainId;
+      if(window.ethereum){
+        const hex = await window.ethereum.request({ method: "eth_chainId" });
+        cid = parseInt(hex, 16);
+        st.chainId = cid;
+      }
 
       const nextBal = { BNB: 0, USDT: 0, CAKE: 0, USDC: 0, ETH: 0, BTCB: 0 };
-      const rawBnb = await provider.getBalance(st.addr);
-      nextBal.BNB = parseFloat(window.ethers.formatEther(rawBnb));
+      await withFallbackRpc(async (rpcProv) => {
+        const rawBnb = await rpcProv.getBalance(st.addr);
+        nextBal.BNB = parseFloat(window.ethers.formatEther(rawBnb));
 
-      if(st.chainId === BSC_CHAIN_ID){
         await Promise.all(Object.entries(BSC_TOKENS).map(async ([sym, meta]) => {
           if(meta.native) return;
           try {
-            const c = new window.ethers.Contract(meta.address, ERC20_ABI, provider);
+            const c = new window.ethers.Contract(meta.address, ERC20_ABI, rpcProv);
             const raw = await c.balanceOf(st.addr);
             nextBal[sym] = parseFloat(window.ethers.formatUnits(raw, meta.decimals));
           } catch(e){
             nextBal[sym] = 0;
           }
         }));
-      }
+      });
 
       st.bal = nextBal;
       renderAll();
@@ -1259,6 +1258,7 @@ body.dark-mode .wal-hero {
     st.quoteOutFormatted = "0";
 
     if(f === t || isNaN(amt) || amt <= 0 || !hasEthers()){
+      el("txtQuoteBadge").textContent = "Router Quote";
       renderSwap();
       return;
     }
@@ -1274,12 +1274,10 @@ body.dark-mode .wal-hero {
 
     try {
       el("txtQuoteBadge").textContent = "Đang lấy báo giá...";
-      const rpcProv = new window.ethers.JsonRpcProvider(BSC_RPC);
       const amountInWei = window.ethers.parseUnits(amtStr, fromMeta.decimals);
       const fromErc = fromMeta.native ? WBNB_ADDRESS : fromMeta.address;
       const toErc = toMeta.native ? WBNB_ADDRESS : toMeta.address;
 
-      const v2Router = new window.ethers.Contract(PANCAKE_V2_ROUTER, V2_ROUTER_QUOTE_ABI, rpcProv);
       const path = (fromErc.toLowerCase() === toErc.toLowerCase())
         ? [fromErc]
         : (fromErc.toLowerCase() === WBNB_ADDRESS.toLowerCase() || toErc.toLowerCase() === WBNB_ADDRESS.toLowerCase())
@@ -1292,7 +1290,11 @@ body.dark-mode .wal-hero {
         return;
       }
 
-      const amounts = await v2Router.getAmountsOut(amountInWei, path);
+      const amounts = await withFallbackRpc(async (rpcProv) => {
+        const v2Router = new window.ethers.Contract(PANCAKE_V2_ROUTER, V2_ROUTER_QUOTE_ABI, rpcProv);
+        return await v2Router.getAmountsOut(amountInWei, path);
+      });
+
       const outWei = amounts[amounts.length - 1];
       const formatted = window.ethers.formatUnits(outWei, toMeta.decimals);
       const numOut = parseFloat(formatted);
@@ -1312,7 +1314,7 @@ body.dark-mode .wal-hero {
 
   function scheduleQuote(){
     if(quoteTimer) clearTimeout(quoteTimer);
-    quoteTimer = setTimeout(fetchOnChainQuote, 350);
+    quoteTimer = setTimeout(fetchOnChainQuote, 300);
   }
 
   async function executeRealSwap(){
@@ -1970,6 +1972,7 @@ body.dark-mode .wal-hero {
   });
 
   renderAll();
+  fetchOnChainQuote();
 })();
 </script>
 <script>

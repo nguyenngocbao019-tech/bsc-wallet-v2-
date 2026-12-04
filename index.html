@@ -1095,4 +1095,921 @@ body.dark-mode .wal-hero {
     { sym: "CAKE", chg: "PancakeSwap", up: true },
     { sym: "BTCB", chg: "Wrapped BTC", up: true }
   ];
-  const
+  const STOCKS_LIST = [
+    { sym: "NVDA", name: "NVIDIA (Tham khảo)", px: 143.89, chg: "▼ 5,30%", up: false, cmc: true, verified: true, tag: "trending" },
+    { sym: "TSLA", name: "Tesla (Tham khảo)", px: 413.47, chg: "▼ 2,57%", up: false, cmc: true, verified: true, tag: "trending" },
+    { sym: "SPY", name: "SP500 (Tham khảo)", px: 731.51, chg: "▼ 0,91%", up: false, cmc: true, verified: true, tag: "topfee" }
+  ];
+  const TOKENS_LIST = [
+    { sym: "BNB", name: "Binance Coin (Native)", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "trending" },
+    { sym: "USDT", name: "Tether USD (BEP-20)", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "topfee" },
+    { sym: "CAKE", name: "PancakeSwap Token", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "trending" },
+    { sym: "USDC", name: "USD Coin (BEP-20)", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "topfee" },
+    { sym: "ETH", name: "Ethereum Token (BEP-20)", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "trending" },
+    { sym: "BTCB", name: "Binance Pegged BTC", px: null, chg: "On-chain", up: true, cmc: true, verified: true, tag: "topfee" }
+  ];
+  const POOLS_DATA = [
+    { pair: "BNB / USDT", ver: "Fee 500 (0.05%)", tvl: "PancakeSwap V3", fee: "BSC Mainnet", apr: "Ready", chain: "BNB", tag: "topfee" },
+    { pair: "BNB / CAKE", ver: "Fee 2500 (0.25%)", tvl: "PancakeSwap V3", fee: "BSC Mainnet", apr: "Ready", chain: "BNB", tag: "trending" },
+    { pair: "USDT / CAKE", ver: "Fee 2500 (0.25%)", tvl: "PancakeSwap V3", fee: "BSC Mainnet", apr: "Ready", chain: "BNB", tag: "trending" },
+    { pair: "BNB / BTCB", ver: "Fee 500 (0.05%)", tvl: "PancakeSwap V3", fee: "BSC Mainnet", apr: "Ready", chain: "BNB", tag: "topfee" }
+  ];
+  const TOP_WALLETS = [
+    { id: "injected", name: "Ví trình duyệt (DApp)", icon: "🦊", bg: "#fff7ed", rec: true },
+    { id: "metamask", name: "MetaMask", icon: "🦊", bg: "#fff7ed", rec: false },
+    { id: "trust", name: "Trust Wallet", icon: "🛡", bg: "#eff6ff", rec: false },
+    { id: "binance", name: "Binance Wallet", icon: "❖", bg: "#fefce8", rec: false },
+    { id: "okx", name: "OKX Wallet", icon: "▣", bg: "#f1f5f9", rec: false },
+    { id: "bitget", name: "Bitget Wallet", icon: "💠", bg: "#ecfeff", rec: false }
+  ];
+
+  function el(id){ return document.getElementById(id); }
+  function toast(msg){ const t = el("statusToast"); if(t) t.textContent = msg; }
+
+  const PREF_KEY = "pancake_web3_step24_prefs";
+
+  let st = {
+    acct: "Ví Web3",
+    walletProvider: "",
+    addr: "",
+    chainId: null,
+    connected: false,
+    sec: "swap",
+    mode: "swap",
+    sclass: "tokens",
+    subf: "all",
+    favOnly: false,
+    sortAsc: false,
+    poolChain: "ALL",
+    slip: 0.5,
+    swapProtect: true,
+    deadlineMin: 30,
+    tf: "D",
+    portSub: "overview",
+    favs: { BNB: true, USDT: true, CAKE: true },
+    bal: { BNB: 0, USDT: 0, CAKE: 0, USDC: 0, ETH: 0, BTCB: 0 },
+    quoteOutWeiStr: "0",
+    quoteOutFormatted: "0",
+    swapping: false,
+    txHistory: [],
+    logs: ["Đã sẵn sàng kết nối ví thật & giao dịch qua PancakeSwap Router trên BNB Chain."],
+    tokenFilter: { cmcOnly: false, verifiedOnly: false },
+    settings: { themeMode: "Tự động", fiat: "USD", lang: "Tiếng Việt", haptic: true, darkMode: false, largeUi: false }
+  };
+
+  try {
+    const raw = localStorage.getItem(PREF_KEY);
+    if(raw){
+      const p = JSON.parse(raw);
+      if(p && p.settings) st.settings = Object.assign(st.settings, p.settings);
+      if(p && p.favs) st.favs = p.favs;
+      if(p && typeof p.slip === "number") st.slip = p.slip;
+    }
+  } catch(e){}
+
+  function savePrefs(){
+    try { localStorage.setItem(PREF_KEY, JSON.stringify({ settings: st.settings, favs: st.favs, slip: st.slip })); } catch(e){}
+  }
+
+  function addLog(m){
+    const ts = new Date().toLocaleTimeString();
+    st.logs = ["[" + ts + "] " + m].concat(st.logs || []).slice(0, 40);
+  }
+
+  function haptic(){ if(st.settings.haptic && navigator.vibrate) try { navigator.vibrate(12); } catch(e){} }
+
+  function applyTheme(){
+    let dark = !!st.settings.darkMode;
+    if(st.settings.themeMode === "Tự động"){
+      dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    } else if(st.settings.themeMode === "Tối"){ dark = true; } else if(st.settings.themeMode === "Sáng"){ dark = false; }
+    document.body.classList.toggle("dark-mode", dark);
+    document.body.classList.toggle("large-ui", !!st.settings.largeUi);
+  }
+
+  function shortAddr(a){
+    if(!a || a.length < 12) return a || "";
+    return a.slice(0, 6) + "..." + a.slice(-4);
+  }
+
+  function hasEthers(){
+    return typeof window.ethers !== "undefined" && typeof window.ethers.JsonRpcProvider === "function";
+  }
+
+  function getReadProvider(){
+    if(window.ethereum && hasEthers()){
+      return new window.ethers.BrowserProvider(window.ethereum);
+    }
+    return new window.ethers.JsonRpcProvider(BSC_RPC);
+  }
+
+  async function ensureBscNetwork(){
+    if(!window.ethereum) return false;
+    const currentHex = await window.ethereum.request({ method: "eth_chainId" });
+    const cid = parseInt(currentHex, 16);
+    st.chainId = cid;
+    if(cid === BSC_CHAIN_ID) return true;
+
+    try {
+      await window.ethereum.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: BSC_CHAIN_HEX }]
+      });
+      st.chainId = BSC_CHAIN_ID;
+      return true;
+    } catch(switchErr){
+      if(switchErr && switchErr.code === 4902){
+        await window.ethereum.request({
+          method: "wallet_addEthereumChain",
+          params: [{
+            chainId: BSC_CHAIN_HEX,
+            chainName: "BNB Smart Chain",
+            nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
+            rpcUrls: [BSC_RPC],
+            blockExplorerUrls: ["https://bscscan.com"]
+          }]
+        });
+        st.chainId = BSC_CHAIN_ID;
+        return true;
+      }
+      throw switchErr;
+    }
+  }
+
+  async function refreshOnChainBalances(){
+    if(!st.connected || !st.addr){
+      st.bal = { BNB: 0, USDT: 0, CAKE: 0, USDC: 0, ETH: 0, BTCB: 0 };
+      renderAll();
+      return;
+    }
+    if(!hasEthers()){
+      toast("Chưa tải được thư viện ethers.js. Kiểm tra mạng và tải lại.");
+      return;
+    }
+    try {
+      const provider = getReadProvider();
+      const net = await provider.getNetwork();
+      st.chainId = Number(net.chainId);
+
+      const nextBal = { BNB: 0, USDT: 0, CAKE: 0, USDC: 0, ETH: 0, BTCB: 0 };
+      const rawBnb = await provider.getBalance(st.addr);
+      nextBal.BNB = parseFloat(window.ethers.formatEther(rawBnb));
+
+      if(st.chainId === BSC_CHAIN_ID){
+        await Promise.all(Object.entries(BSC_TOKENS).map(async ([sym, meta]) => {
+          if(meta.native) return;
+          try {
+            const c = new window.ethers.Contract(meta.address, ERC20_ABI, provider);
+            const raw = await c.balanceOf(st.addr);
+            nextBal[sym] = parseFloat(window.ethers.formatUnits(raw, meta.decimals));
+          } catch(e){
+            nextBal[sym] = 0;
+          }
+        }));
+      }
+
+      st.bal = nextBal;
+      renderAll();
+      await fetchOnChainQuote();
+    } catch(err){
+      console.error(err);
+      toast("Lỗi đọc số dư on-chain: " + (err && err.message ? err.message : "Thử lại"));
+    }
+  }
+
+  let quoteTimer = null;
+  async function fetchOnChainQuote(){
+    const f = el("selFromTok").value || "BNB";
+    const t = el("selToTok").value || "USDT";
+    const amtStr = (el("inpFromAmt").value || "").trim();
+    const amt = parseFloat(amtStr);
+
+    st.quoteOutWeiStr = "0";
+    st.quoteOutFormatted = "0";
+
+    if(f === t || isNaN(amt) || amt <= 0 || !hasEthers()){
+      renderSwap();
+      return;
+    }
+
+    const fromMeta = BSC_TOKENS[f];
+    const toMeta = BSC_TOKENS[t];
+    if(!fromMeta || !toMeta){
+      el("inpToAmt").value = "--";
+      el("txtQuoteBadge").textContent = "Chỉ hỗ trợ token BSC";
+      renderSwap();
+      return;
+    }
+
+    try {
+      el("txtQuoteBadge").textContent = "Đang lấy báo giá...";
+      const rpcProv = new window.ethers.JsonRpcProvider(BSC_RPC);
+      const amountInWei = window.ethers.parseUnits(amtStr, fromMeta.decimals);
+      const fromErc = fromMeta.native ? WBNB_ADDRESS : fromMeta.address;
+      const toErc = toMeta.native ? WBNB_ADDRESS : toMeta.address;
+
+      const v2Router = new window.ethers.Contract(PANCAKE_V2_ROUTER, V2_ROUTER_QUOTE_ABI, rpcProv);
+      const path = (fromErc.toLowerCase() === toErc.toLowerCase())
+        ? [fromErc]
+        : (fromErc.toLowerCase() === WBNB_ADDRESS.toLowerCase() || toErc.toLowerCase() === WBNB_ADDRESS.toLowerCase())
+          ? [fromErc, toErc]
+          : [fromErc, WBNB_ADDRESS, toErc];
+
+      if(path.length < 2){
+        el("inpToAmt").value = "0";
+        renderSwap();
+        return;
+      }
+
+      const amounts = await v2Router.getAmountsOut(amountInWei, path);
+      const outWei = amounts[amounts.length - 1];
+      const formatted = window.ethers.formatUnits(outWei, toMeta.decimals);
+      const numOut = parseFloat(formatted);
+
+      st.quoteOutWeiStr = outWei.toString();
+      st.quoteOutFormatted = numOut > 0 ? numOut.toFixed(6) : "0";
+      el("txtQuoteBadge").textContent = "Báo giá BSC Live";
+      renderSwap();
+    } catch(e){
+      console.warn("Quote error:", e);
+      st.quoteOutWeiStr = "0";
+      st.quoteOutFormatted = "0";
+      el("txtQuoteBadge").textContent = "Không lấy được báo giá";
+      renderSwap();
+    }
+  }
+
+  function scheduleQuote(){
+    if(quoteTimer) clearTimeout(quoteTimer);
+    quoteTimer = setTimeout(fetchOnChainQuote, 350);
+  }
+
+  async function executeRealSwap(){
+    if(st.swapping) return;
+    if(!st.connected){ openConnectWalletSheet(); return; }
+    if(!window.ethereum || !hasEthers()){
+      toast("Vui lòng mở trang bằng trình duyệt có ví Web3.");
+      return;
+    }
+
+    const f = el("selFromTok").value;
+    const t = el("selToTok").value;
+    const amtStr = (el("inpFromAmt").value || "").trim();
+    const amt = parseFloat(amtStr);
+
+    if(f === t){ toast("Vui lòng chọn 2 token khác nhau."); return; }
+    if(isNaN(amt) || amt <= 0){ toast("Vui lòng nhập số lượng lớn hơn 0."); return; }
+
+    const fromMeta = BSC_TOKENS[f];
+    const toMeta = BSC_TOKENS[t];
+    if(!fromMeta || !toMeta){ toast("Token chưa được cấu hình trên BSC."); return; }
+
+    try {
+      st.swapping = true;
+      renderSwap();
+
+      const onBsc = await ensureBscNetwork();
+      if(!onBsc){
+        toast("Vui lòng chuyển sang BNB Smart Chain (56) để giao dịch.");
+        return;
+      }
+
+      const provider = new window.ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+      const amountInWei = window.ethers.parseUnits(amtStr, fromMeta.decimals);
+
+      await fetchOnChainQuote();
+      const outWei = window.ethers.getBigInt(st.quoteOutWeiStr || "0");
+      if(outWei <= window.ethers.getBigInt(0)){
+        toast("Không có báo giá hợp lệ cho cặp " + f + " → " + t + ".");
+        return;
+      }
+
+      const slipBps = window.ethers.getBigInt(Math.max(1, Math.round(st.slip * 100)));
+      const minOutWei = (outWei * (window.ethers.getBigInt(10000) - slipBps)) / window.ethers.getBigInt(10000);
+      const feeTier = (f === "USDT" || t === "USDT" || f === "USDC" || t === "USDC" || f === "BTCB" || t === "BTCB") ? 500 : 2500;
+
+      const tokenInAddr = fromMeta.native ? WBNB_ADDRESS : fromMeta.address;
+      const tokenOutAddr = toMeta.native ? WBNB_ADDRESS : toMeta.address;
+
+      if(!fromMeta.native){
+        const erc20WithSigner = new window.ethers.Contract(fromMeta.address, ERC20_ABI, signer);
+        const currentAllow = await erc20WithSigner.allowance(st.addr, PANCAKE_SMART_ROUTER);
+        if(currentAllow < amountInWei){
+          toast("Đang yêu cầu ví ký cấp quyền (Approve) cho " + f + "...");
+          const appTx = await erc20WithSigner.approve(PANCAKE_SMART_ROUTER, amountInWei);
+          addLog("Approve " + amtStr + " " + f + " · Tx: " + appTx.hash.slice(0, 14) + "...");
+          toast("Đang đợi xác nhận Approve trên BNB Chain...");
+          await appTx.wait();
+        }
+      }
+
+      const router = new window.ethers.Contract(PANCAKE_SMART_ROUTER, SMART_ROUTER_ABI, signer);
+      const recipient = toMeta.native ? PANCAKE_SMART_ROUTER : st.addr;
+
+      toast("Đang chờ ví ký giao dịch Swap " + amtStr + " " + f + " → " + t + "...");
+      let swapTx;
+      if(fromMeta.native){
+        swapTx = await router.exactInputSingle({
+          tokenIn: tokenInAddr,
+          tokenOut: tokenOutAddr,
+          fee: feeTier,
+          recipient: recipient,
+          amountIn: amountInWei,
+          amountOutMinimum: minOutWei,
+          sqrtPriceLimitX96: 0
+        }, { value: amountInWei });
+      } else {
+        swapTx = await router.exactInputSingle({
+          tokenIn: tokenInAddr,
+          tokenOut: tokenOutAddr,
+          fee: feeTier,
+          recipient: recipient,
+          amountIn: amountInWei,
+          amountOutMinimum: minOutWei,
+          sqrtPriceLimitX96: 0
+        });
+      }
+
+      addLog("Swap " + amtStr + " " + f + " → " + t + " · Tx: " + swapTx.hash.slice(0, 14) + "...");
+      st.txHistory.unshift({
+        summary: amtStr + " " + f + " → " + t,
+        hash: swapTx.hash,
+        status: "Pending"
+      });
+      renderHistory();
+      toast("Đã gửi giao dịch! TxHash: " + swapTx.hash);
+
+      const receipt = await swapTx.wait();
+      if(st.txHistory[0] && st.txHistory[0].hash === swapTx.hash){
+        st.txHistory[0].status = receipt && receipt.status === 1 ? "Thành công" : "Thất bại";
+      }
+      renderHistory();
+      el("inpFromAmt").value = "0";
+      await refreshOnChainBalances();
+      toast("Giao dịch hoàn tất! TxHash: " + swapTx.hash);
+    } catch(err){
+      console.error("Swap failed:", err);
+      toast("Swap thất bại hoặc bị từ chối: " + (err && (err.shortMessage || err.message) ? (err.shortMessage || err.message) : ""));
+    } finally {
+      st.swapping = false;
+      renderSwap();
+    }
+  }
+
+  function renderHistory(){
+    const box = el("swapOrdersList");
+    if(!box) return;
+    if(!st.txHistory.length){
+      box.innerHTML = '<div style="font-size:12px;color:var(--muted);">Chưa có giao dịch swap nào trong phiên này.</div>';
+      return;
+    }
+    box.innerHTML = st.txHistory.map((item) =>
+      '<div class="list-row"><div><strong>' + item.summary + '</strong> <span style="color:var(--teal-dark);font-weight:800;">[' + item.status + ']</span><div style="font-size:10px;color:var(--muted);word-break:break-all;">Tx: ' + item.hash + '</div></div><a href="https://bscscan.com/tx/' + item.hash + '" target="_blank" rel="noopener noreferrer" class="btn-sm-soft" style="text-decoration:none;">BscScan ↗</a></div>'
+    ).join("");
+  }
+
+  async function connectRealWallet(label){
+    if(!window.ethereum){
+      openSheet("Chưa phát hiện ví Web3 trên trình duyệt",
+        '<p style="margin-top:0;line-height:1.5;">Mở link trang web này bên trong trình duyệt DApp của <strong>MetaMask</strong>, <strong>Trust Wallet</strong>, <strong>Bitget Wallet</strong> hoặc <strong>OKX Wallet</strong> để kết nối ví thật.</p>' +
+        '<button class="btn-sm-teal" style="width:100%;padding:10px;" id="btnCopyPageUrl" type="button">Sao chép link trang hiện tại</button>'
+      );
+      setTimeout(() => {
+        const cp = el("btnCopyPageUrl");
+        if(cp) cp.onclick = () => {
+          if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(window.location.href).catch(() => {});
+          toast("Đã sao chép link trang web.");
+        };
+      }, 0);
+      return;
+    }
+
+    try {
+      toast("Đang gửi yêu cầu kết nối tới ví...");
+      const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+      if(!accounts || !accounts.length){ toast("Bạn đã hủy kết nối ví."); return; }
+
+      st.addr = accounts[0];
+      st.connected = true;
+      st.walletProvider = label || "Web3 Wallet";
+      st.acct = shortAddr(st.addr);
+
+      const onBsc = await ensureBscNetwork();
+      addLog("Kết nối ví thật: " + st.addr + " (Chain ID: " + st.chainId + ")");
+      closeSheet();
+      renderAll();
+      if(onBsc) await refreshOnChainBalances();
+      else toast("Đã nối ví " + shortAddr(st.addr) + ", hãy chuyển sang BNB Smart Chain (56).");
+    } catch(err){
+      toast("Không thể kết nối ví: " + (err && err.message ? err.message : "Bị từ chối"));
+    }
+  }
+
+  function disconnectRealWallet(){
+    st.connected = false;
+    st.addr = "";
+    st.walletProvider = "";
+    st.chainId = null;
+    st.bal = { BNB: 0, USDT: 0, CAKE: 0, USDC: 0, ETH: 0, BTCB: 0 };
+    st.quoteOutWeiStr = "0";
+    st.quoteOutFormatted = "0";
+    addLog("Ngắt kết nối ví trên giao diện.");
+    renderAll();
+    closeSheet();
+    toast("Đã ngắt kết nối ví.");
+  }
+
+  if(window.ethereum && typeof window.ethereum.on === "function"){
+    window.ethereum.on("accountsChanged", (accs) => {
+      if(!accs || !accs.length) disconnectRealWallet();
+      else { st.addr = accs[0]; st.acct = shortAddr(st.addr); st.connected = true; refreshOnChainBalances(); }
+    });
+    window.ethereum.on("chainChanged", (hexId) => {
+      st.chainId = parseInt(hexId, 16);
+      if(st.connected) refreshOnChainBalances();
+      else renderAll();
+    });
+  }
+
+  function populateSelects(){
+    const tokens = Object.keys(BSC_TOKENS);
+    const fCur = el("selFromTok").value;
+    const tCur = el("selToTok").value;
+    const sCur = el("selSpotSym").value;
+    el("selFromTok").innerHTML = tokens.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
+    el("selToTok").innerHTML = tokens.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
+    el("selSpotSym").innerHTML = ["BNB", "CAKE", "ETH", "BTCB"].map((s) => '<option value="' + s + '">' + s + '/USDT</option>').join("");
+    el("selFromTok").value = fCur && BSC_TOKENS[fCur] ? fCur : "BNB";
+    el("selToTok").value = tCur && BSC_TOKENS[tCur] ? tCur : "USDT";
+    el("selSpotSym").value = sCur ? sCur : "BNB";
+  }
+
+  function renderSwap(){
+    const f = el("selFromTok").value || "BNB";
+    const t = el("selToTok").value || "USDT";
+    const amt = parseFloat(el("inpFromAmt").value) || 0;
+
+    el("boxLimitPx").classList.toggle("hidden", st.mode !== "limit");
+    el("boxTwapSteps").classList.toggle("hidden", st.mode !== "twap");
+    el("txtFromChainLabel").textContent = st.connected ? (shortAddr(st.addr) + " · BSC") : "Chưa nối ví · BNB Chain";
+    el("txtFromBal").textContent = (st.bal[f] || 0).toFixed(4) + " " + f;
+    el("txtToBal").textContent = (st.bal[t] || 0).toFixed(4) + " " + t;
+
+    const outNum = parseFloat(st.quoteOutFormatted) || 0;
+    const minOut = outNum > 0 ? outNum * (1 - st.slip / 100) : 0;
+    el("inpToAmt").value = outNum > 0 ? outNum.toFixed(6) : "0";
+    el("txtToUsd").textContent = "Nhận tối thiểu (trượt giá " + st.slip.toFixed(2) + "%): " + (minOut > 0 ? minOut.toFixed(6) + " " + t : "--");
+    el("txtFromUsd").textContent = "Số dư ví: " + (st.bal[f] || 0).toFixed(6) + " " + f;
+    el("txtSlipVal").textContent = st.slip.toFixed(2) + "%";
+
+    el("batterCount").textContent = st.connected
+      ? ("Chain: " + (st.chainId === BSC_CHAIN_ID ? "BNB (56) ✓" : (st.chainId || "?")))
+      : "Chain: --";
+    el("txtChainStatusSub").textContent = st.connected ? ("Ví thật: " + st.addr) : "Chưa kết nối ví EVM thật";
+
+    el("gasNoticeRow").classList.toggle("hidden", !st.connected || (st.bal.BNB || 0) >= 0.003);
+    el("btnTopConnect").textContent = st.connected ? shortAddr(st.addr) : "Connect";
+
+    if(st.swapping){
+      el("btnExecSwap").textContent = "Đang xử lý giao dịch trên chuỗi...";
+    } else if(!st.connected){
+      el("btnExecSwap").textContent = "Connect Wallet";
+    } else if(st.chainId !== BSC_CHAIN_ID){
+      el("btnExecSwap").textContent = "Chuyển sang BNB Smart Chain (56)";
+    } else if(amt <= 0){
+      el("btnExecSwap").textContent = "Nhập số lượng để Swap";
+    } else if(f === t){
+      el("btnExecSwap").textContent = "Chọn token khác nhau";
+    } else if((st.bal[f] || 0) < amt){
+      el("btnExecSwap").textContent = "Không đủ số dư " + f;
+    } else {
+      el("btnExecSwap").textContent = (f === "BNB" ? "Swap " : "Approve & Swap ") + f + " → " + t;
+    }
+  }
+
+  function renderSpot(){
+    const sym = el("selSpotSym").value || "BNB";
+    el("txtSpotPx").textContent = "Xem ở khung Swap";
+    el("txtSpotBal").textContent = (st.bal.USDT || 0).toFixed(4) + " USDT · " + (st.bal[sym] || 0).toFixed(4) + " " + sym;
+
+    const c = el("tradeCanvas");
+    if(c && c.getContext){
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.strokeStyle = "#1fc7d4";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(20, 85);
+      ctx.lineTo(140, 62);
+      ctx.lineTo(260, 72);
+      ctx.lineTo(380, 40);
+      ctx.lineTo(460, 48);
+      ctx.stroke();
+    }
+  }
+
+  function renderRwa(){
+    document.querySelectorAll("#stocksClassTabs .sub-pill").forEach((b) => b.classList.toggle("active", b.dataset.sclass === st.sclass));
+    document.querySelectorAll("#subFilterPills .sub-pill").forEach((b) => b.classList.toggle("active", b.dataset.subf === st.subf));
+    el("btnToggleFavOnly").textContent = (st.favOnly ? "★ " : "☆ ") + "Yêu thích";
+    el("selPoolChain").value = st.poolChain;
+
+    const isPools = st.sclass === "pools";
+    el("stocksBlockWrap").classList.toggle("hidden", isPools);
+    el("poolsBlockWrap").classList.toggle("hidden", !isPools);
+
+    if(isPools){
+      el("poolsListRows").innerHTML = POOLS_DATA.map((p) =>
+        '<div class="list-row"><div><strong>' + p.pair + '</strong> <span style="color:var(--purple);font-size:10px;font-weight:800;">' + p.ver + '</span><div style="font-size:10px;color:var(--muted);">' + p.tvl + ' · ' + p.fee + '</div></div><button class="btn-sm-teal" data-quick-pair="' + p.pair + '" type="button">Swap</button></div>'
+      ).join("");
+      document.querySelectorAll("[data-quick-pair]").forEach((b) => {
+        b.onclick = () => {
+          const parts = b.dataset.quickPair.split(" / ");
+          if(BSC_TOKENS[parts[0]]) el("selFromTok").value = parts[0];
+          if(BSC_TOKENS[parts[1]]) el("selToTok").value = parts[1];
+          switchPage("swap");
+          scheduleQuote();
+        };
+      });
+      return;
+    }
+
+    el("rwaTrackers").innerHTML = TRACKERS.map((tr) =>
+      '<div class="tracker-card"><div style="font-size:10px;color:var(--muted);font-weight:700;">' + tr.name + '</div><div style="font-size:13px;font-weight:900;margin:2px 0;">' + tr.px + '</div><div class="up" style="font-size:10px;font-weight:800;">' + tr.chg + '</div></div>'
+    ).join("");
+
+    el("rwaMovers").innerHTML = MOVERS.map((mv) =>
+      '<button class="mover-pill" type="button">' + mv.sym + ' <span class="up">' + mv.chg + '</span></button>'
+    ).join("");
+
+    el("listHeadingTitle").textContent = st.sclass === "tokens" ? "Token (BEP-20)" : "Cổ phiếu / RWAs";
+    const baseArr = st.sclass === "tokens" ? TOKENS_LIST : STOCKS_LIST;
+    const q = (el("inpTopSearch").value || "").trim().toUpperCase();
+
+    const list = baseArr.filter((r) => {
+      if(q && !r.sym.includes(q) && !r.name.toUpperCase().includes(q)) return false;
+      if(st.favOnly && !st.favs[r.sym]) return false;
+      if(st.subf !== "all" && r.tag !== st.subf) return false;
+      if(st.tokenFilter.cmcOnly && !r.cmc) return false;
+      if(st.tokenFilter.verifiedOnly && !r.verified) return false;
+      return true;
+    });
+
+    el("rwaListRows").innerHTML = list.map((r) => {
+      const balTxt = BSC_TOKENS[r.sym] ? (' · Ví: ' + (st.bal[r.sym] || 0).toFixed(4)) : '';
+      const pxTxt = r.px ? ('$' + r.px.toFixed(2)) : 'BSC Live';
+      return '<div class="list-row"><div><button class="btn-sm-soft" data-fav-rwa="' + r.sym + '" style="padding:3px 7px;" type="button">' + (st.favs[r.sym] ? "★" : "☆") + '</button> <strong>' + r.name + '</strong> <span style="color:var(--muted);">(' + r.sym + balTxt + ')</span></div><div style="text-align:right;"><strong>' + pxTxt + '</strong><div class="' + (r.up ? "up" : "dn") + '" style="font-size:10px;font-weight:800;">' + r.chg + '</div></div>' + (BSC_TOKENS[r.sym] ? '<button class="btn-sm-teal" data-select-pair="' + r.sym + '" type="button">⇄ Swap</button>' : '') + '</div>';
+    }).join("");
+
+    document.querySelectorAll("[data-fav-rwa]").forEach((b) => {
+      b.onclick = () => { st.favs[b.dataset.favRwa] = !st.favs[b.dataset.favRwa]; savePrefs(); renderRwa(); };
+    });
+    document.querySelectorAll("[data-select-pair]").forEach((b) => {
+      b.onclick = () => {
+        el("selToTok").value = b.dataset.selectPair;
+        switchPage("swap");
+        scheduleQuote();
+      };
+    });
+  }
+
+  function renderEarn(){
+    el("earnActiveRows").innerHTML = '<div style="font-size:12px;color:var(--muted);margin-top:8px;">Bạn có thể hoán đổi trực tiếp sang CAKE ở tab Hoán đổi để giữ hoặc tự stake trên PancakeSwap.</div>';
+  }
+
+  function renderPortfolio(){
+    el("txtPortAcct").textContent = st.connected ? (st.walletProvider + " · " + shortAddr(st.addr)) : "Chưa kết nối ví";
+    el("txtPortTotal").textContent = st.connected ? ("BNB: " + (st.bal.BNB || 0).toFixed(4)) : "BNB Smart Chain";
+    el("txtPortAddrLine").textContent = st.connected ? st.addr : "Bấm Connect để đọc số dư thật";
+
+    document.querySelectorAll("#tfBar .tf-btn").forEach((b) => b.classList.toggle("active", b.dataset.tf === st.tf));
+    document.querySelectorAll("#portSubTabs .seg-tab").forEach((b) => b.classList.toggle("active", b.dataset.psub === st.portSub));
+
+    if(st.portSub === "overview"){
+      const tracked = Object.keys(BSC_TOKENS);
+      if(!st.connected){
+        el("portSubContent").innerHTML = '<div style="text-align:center;padding:16px;color:var(--muted);">Chưa kết nối ví thật. Bấm <strong>Connect</strong> để xem số dư thật trên BNB Smart Chain.</div>';
+        return;
+      }
+      el("portSubContent").innerHTML = tracked.map((k) =>
+        '<div class="list-row"><strong>' + k + '</strong><span>' + (st.bal[k] || 0).toFixed(4) + '</span></div>'
+      ).join("");
+    } else if(st.portSub === "liquidity"){
+      el("portSubContent").innerHTML = '<div style="font-size:12px;color:var(--muted);">Quản lý vị thế LP trực tiếp trên PancakeSwap hoặc chọn cặp giao dịch ở tab Hoán đổi.</div>';
+    } else {
+      el("portSubContent").innerHTML = st.logs.map((l) => '<div class="list-row">' + l + '</div>').join("");
+    }
+  }
+
+  function switchPage(sec){
+    st.sec = sec;
+    el("morePopover").classList.add("hidden");
+    document.querySelectorAll(".page-sec").forEach((s) => s.classList.toggle("hidden", s.id !== "sec-" + sec));
+    document.querySelectorAll(".bottom-nav .nav-b[data-sec]").forEach((b) => b.classList.toggle("active", b.dataset.sec === sec));
+    renderAll();
+  }
+
+  function openSheet(title, html){
+    el("sheetTitle").textContent = title;
+    el("sheetBody").innerHTML = html;
+    el("sheetModal").classList.add("open");
+  }
+  function closeSheet(){ el("sheetModal").classList.remove("open"); }
+
+  function openSwapSettingsSheet(){
+    haptic();
+    openSheet("Cài đặt hoán đổi",
+      '<div class="switch-row"><div><strong>Trượt giá tối đa</strong><div style="font-size:10px;color:var(--muted);">Dùng để tính số token nhận tối thiểu khi Swap</div></div><button class="slip-chip" id="btnSheetSlipCycle" type="button">Tự động: ' + st.slip.toFixed(2) + '% ✎</button></div>' +
+      '<div class="switch-row"><div><strong>Mạng thực thi</strong></div><span style="font-weight:800;color:var(--purple);">BNB Smart Chain (56)</span></div>' +
+      '<button class="btn-connect-lg" style="margin-top:14px;padding:12px;" id="btnSaveSwapCfg" type="button">Lưu & cập nhật báo giá</button>'
+    );
+    setTimeout(() => {
+      const sc = el("btnSheetSlipCycle");
+      if(sc) sc.onclick = () => {
+        const opts = [0.1, 0.5, 1.0, 2.0];
+        st.slip = opts[(opts.indexOf(st.slip) + 1) % opts.length];
+        savePrefs(); renderSwap(); openSwapSettingsSheet();
+      };
+      const sv = el("btnSaveSwapCfg");
+      if(sv) sv.onclick = () => { closeSheet(); scheduleQuote(); toast("Đã lưu cài đặt hoán đổi."); };
+    }, 0);
+  }
+
+  function openTokenFilterSheet(){
+    haptic();
+    const tf = st.tokenFilter;
+    openSheet("Lọc token",
+      '<div class="switch-row"><div><strong>Có trên CMC / CoinGecko</strong></div><button class="sw-pill ' + (tf.cmcOnly ? "on" : "") + '" id="swCmcOnly" type="button"><span class="sw-knob"></span></button></div>' +
+      '<div class="switch-row"><div><strong>Pancake xác minh</strong></div><button class="sw-pill ' + (tf.verifiedOnly ? "on" : "") + '" id="swVerOnly" type="button"><span class="sw-knob"></span></button></div>' +
+      '<div class="grid-2" style="margin-top:14px;">' +
+        '<button class="btn-sm-soft" style="padding:10px;" id="btnResetTokFilter" type="button">Đặt lại</button>' +
+        '<button class="btn-sm-teal" style="padding:10px;" id="btnApplyTokFilter" type="button">Áp dụng</button>' +
+      '</div>'
+    );
+    setTimeout(() => {
+      let draft = Object.assign({}, st.tokenFilter);
+      const c1 = el("swCmcOnly"), c2 = el("swVerOnly");
+      if(c1) c1.onclick = () => { draft.cmcOnly = !draft.cmcOnly; c1.classList.toggle("on", draft.cmcOnly); };
+      if(c2) c2.onclick = () => { draft.verifiedOnly = !draft.verifiedOnly; c2.classList.toggle("on", draft.verifiedOnly); };
+      const rst = el("btnResetTokFilter");
+      if(rst) rst.onclick = () => { st.tokenFilter = { cmcOnly: false, verifiedOnly: false }; renderRwa(); closeSheet(); };
+      const app = el("btnApplyTokFilter");
+      if(app) app.onclick = () => { st.tokenFilter = draft; renderRwa(); closeSheet(); };
+    }, 0);
+  }
+
+  function openWalletHubSheet(){
+    haptic();
+    openSheet("Quản lý ví Web3",
+      '<div class="wal-hero">' +
+        '<div style="font-size:28px;margin-bottom:4px;">⛓</div>' +
+        '<div style="font-size:15px;font-weight:900;">' + (st.connected ? shortAddr(st.addr) : "Chưa kết nối ví") + '</div>' +
+        '<div style="font-size:11px;color:var(--muted);margin:4px 0 10px;word-break:break-all;">' + (st.addr || "Kết nối qua DApp Browser để hiện địa chỉ thật") + '</div>' +
+        '<div class="grid-2">' +
+          '<button class="wal-pill-btn" id="btnWalRefresh" type="button">↻ Đọc số dư</button>' +
+          '<button class="wal-pill-btn" id="btnWalConnect" type="button">' + (st.connected ? "Đổi ví" : "Kết nối ví") + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="menu-card-box">' +
+        '<button class="menu-nav-row" id="btnOptTheme" type="button"><span>🌗 Chủ đề</span><span>' + st.settings.themeMode + ' ></span></button>' +
+        '<button class="menu-nav-row" id="btnOptSwitchBsc" type="button"><span>🔶 Chuyển mạng BNB Chain (56)</span><span>' + (st.chainId === BSC_CHAIN_ID ? "Đúng mạng ✓" : "Chuyển >") + '</span></button>' +
+      '</div>' +
+      (st.connected ? '<button class="btn-sm-pink" style="width:100%;padding:10px;" id="btnDisWalHub" type="button">Ngắt kết nối ví</button>' : '')
+    );
+    setTimeout(() => {
+      const rf = el("btnWalRefresh"); if(rf) rf.onclick = () => { closeSheet(); refreshOnChainBalances(); };
+      const cn = el("btnWalConnect"); if(cn) cn.onclick = openConnectWalletSheet;
+      const th = el("btnOptTheme"); if(th) th.onclick = () => {
+        const modes = ["Tự động", "Sáng", "Tối"];
+        st.settings.themeMode = modes[(modes.indexOf(st.settings.themeMode) + 1) % modes.length];
+        savePrefs(); applyTheme(); openWalletHubSheet();
+      };
+      const sw = el("btnOptSwitchBsc"); if(sw) sw.onclick = async () => {
+        try { await ensureBscNetwork(); await refreshOnChainBalances(); openWalletHubSheet(); } catch(e){ toast("Không chuyển được mạng."); }
+      };
+      const ds = el("btnDisWalHub"); if(ds) ds.onclick = disconnectRealWallet;
+    }, 0);
+  }
+
+  function openConnectWalletSheet(){
+    const tilesHtml = TOP_WALLETS.map((w) =>
+      '<button class="wc-tile ' + (w.rec ? "rec" : "") + '" data-wc-name="' + w.name + '" type="button">' +
+        (w.rec ? '<span class="wc-rec-tag">Real Web3</span>' : '') +
+        '<span class="wc-av" style="background:' + w.bg + ';">' + w.icon + '</span>' +
+        '<span>' + w.name + '</span>' +
+        '<span class="wc-chains">BSC (56)</span>' +
+      '</button>'
+    ).join("");
+
+    openSheet("Connect Wallet (Web3 thật)",
+      (st.connected
+        ? '<div class="list-row" style="margin-bottom:10px;background:var(--surface-soft);padding:10px;border-radius:12px;"><div><strong>Đang nối:</strong> ' + st.walletProvider + '<div style="font-size:10px;color:var(--muted);word-break:break-all;">' + st.addr + '</div></div><button class="btn-sm-pink" id="btnDisconnectWc" type="button">Ngắt</button></div>'
+        : '') +
+      '<div style="font-size:11px;font-weight:900;color:var(--muted);letter-spacing:0.6px;margin-bottom:10px;">CHỌN VÍ TRÊN THIẾT BỊ</div>' +
+      '<div class="wc-grid">' + tilesHtml + '</div>' +
+      '<div style="text-align:center;color:var(--muted);font-size:11px;">Không lưu seed phrase hay private key trên trang web. Mọi thao tác đều gọi trực tiếp ví của bạn.</div>'
+    );
+
+    setTimeout(() => {
+      document.querySelectorAll("[data-wc-name]").forEach((b) => {
+        b.onclick = () => connectRealWallet(b.dataset.wcName);
+      });
+      const dis = el("btnDisconnectWc");
+      if(dis) dis.onclick = disconnectRealWallet;
+    }, 0);
+  }
+
+  function renderAll(){
+    applyTheme();
+    populateSelects();
+    renderSwap();
+    renderSpot();
+    renderRwa();
+    renderEarn();
+    renderPortfolio();
+    renderHistory();
+  }
+
+  document.querySelectorAll(".bottom-nav .nav-b[data-sec]").forEach((b) => b.onclick = () => switchPage(b.dataset.sec));
+  el("btnToggleMore").onclick = () => el("morePopover").classList.toggle("hidden");
+  document.querySelectorAll(".more-item[data-hub]").forEach((b) => {
+    b.onclick = () => {
+      el("morePopover").classList.add("hidden");
+      const h = b.dataset.hub;
+      if(h === "pools"){ st.sclass = "pools"; switchPage("stocks"); return; }
+      if(h === "syrup" || h === "dual"){ switchPage("earn"); return; }
+      switchPage("swap");
+    };
+  });
+
+  el("btnOpenSettings").onclick = openWalletHubSheet;
+  el("btnOpenSwapSettings").onclick = openSwapSettingsSheet;
+  el("btnCloseSheet").onclick = closeSheet;
+  el("btnCloseTopBanner").onclick = () => el("topPromoBanner").classList.add("hidden");
+  el("btnCloseMidCard").onclick = () => el("midFeatureCard").classList.add("hidden");
+  el("btnPromoGetApp").onclick = () => refreshOnChainBalances();
+  el("btnMidFeatureAct").onclick = openWalletHubSheet;
+  el("btnLogoHome").onclick = () => switchPage("swap");
+  el("btnJumpTradeChart").onclick = () => switchPage("trade");
+  el("btnTopConnect").onclick = openConnectWalletSheet;
+  el("btnRefreshChainBal").onclick = refreshOnChainBalances;
+  el("btnOpenTokenFilter").onclick = openTokenFilterSheet;
+
+  document.querySelectorAll("#stocksClassTabs .sub-pill").forEach((b) => {
+    b.onclick = () => { st.sclass = b.dataset.sclass; renderRwa(); };
+  });
+  document.querySelectorAll("#subFilterPills .sub-pill[data-subf]").forEach((b) => {
+    b.onclick = () => { st.subf = b.dataset.subf; renderRwa(); };
+  });
+  el("btnToggleFavOnly").onclick = () => { st.favOnly = !st.favOnly; renderRwa(); };
+  el("btnSortPrice").onclick = () => { st.sortAsc = !st.sortAsc; renderRwa(); };
+  el("selPoolChain").onchange = () => { st.poolChain = el("selPoolChain").value; renderRwa(); };
+  el("btnAddDemoLp").onclick = () => switchPage("swap");
+
+  el("btnPortSwap").onclick = () => switchPage("swap");
+  el("btnPortBatterTrade").onclick = refreshOnChainBalances;
+  el("btnFaucet1000").onclick = refreshOnChainBalances;
+  el("btnExportState").onclick = openWalletHubSheet;
+  el("btnPortQr").onclick = openWalletHubSheet;
+  el("btnPortManageWallet").onclick = openWalletHubSheet;
+
+  el("btnPortSend").onclick = () => {
+    if(!st.connected){ openConnectWalletSheet(); return; }
+    openSheet("Gửi BNB thật (" + shortAddr(st.addr) + ")",
+      '<input class="in-field" id="inpSendTo" type="text" placeholder="Địa chỉ người nhận 0x..." style="margin-bottom:8px;">' +
+      '<input class="in-field" id="inpSendAmt" type="number" step="any" value="0.001" placeholder="Số BNB" style="margin-bottom:10px;">' +
+      '<button class="btn-sm-teal" style="width:100%;padding:10px;" id="btnDoSend" type="button">Ký gửi trên ví</button>'
+    );
+    setTimeout(() => {
+      const ds = el("btnDoSend");
+      if(ds) ds.onclick = async () => {
+        const to = (el("inpSendTo").value || "").trim();
+        const amtStr = (el("inpSendAmt").value || "").trim();
+        if(!hasEthers() || !window.ethers.isAddress(to) || parseFloat(amtStr) <= 0){
+          toast("Địa chỉ 0x hoặc số lượng BNB không hợp lệ.");
+          return;
+        }
+        try {
+          await ensureBscNetwork();
+          const provider = new window.ethers.BrowserProvider(window.ethereum);
+          const signer = await provider.getSigner();
+          toast("Đang chờ ví ký xác nhận giao dịch gửi BNB...");
+          const tx = await signer.sendTransaction({ to, value: window.ethers.parseEther(amtStr) });
+          addLog("Đã gửi " + amtStr + " BNB · Tx: " + tx.hash.slice(0, 14) + "...");
+          closeSheet();
+          toast("Đã gửi giao dịch! TxHash: " + tx.hash);
+          await tx.wait();
+          await refreshOnChainBalances();
+        } catch(e){
+          toast("Giao dịch gửi bị hủy hoặc lỗi: " + (e && e.message ? e.message : ""));
+        }
+      };
+    }, 0);
+  };
+
+  el("btnPortReceive").onclick = () => {
+    if(!st.connected){ openConnectWalletSheet(); return; }
+    openSheet("Địa chỉ nhận của bạn",
+      '<div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:14px;padding:12px;word-break:break-all;font-weight:800;margin-bottom:10px;">' + st.addr + '</div>' +
+      '<button class="btn-sm-teal" style="width:100%;padding:10px;" id="btnCopyRecvAddr" type="button">Sao chép địa chỉ</button>'
+    );
+    setTimeout(() => {
+      const cr = el("btnCopyRecvAddr");
+      if(cr) cr.onclick = () => {
+        if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(st.addr).catch(() => {});
+        toast("Đã sao chép địa chỉ ví thật.");
+      };
+    }, 0);
+  };
+
+  el("btnExecSwap").onclick = executeRealSwap;
+  el("btnRunOrders").onclick = () => { st.portSub = "history"; switchPage("portfolio"); };
+
+  document.querySelectorAll(".mode-pill").forEach((b) => {
+    b.onclick = () => {
+      st.mode = b.dataset.mode;
+      document.querySelectorAll(".mode-pill").forEach((x) => x.classList.toggle("active", x === b));
+      renderSwap();
+    };
+  });
+
+  document.querySelectorAll(".pct-btn").forEach((b) => {
+    b.onclick = () => {
+      const f = el("selFromTok").value;
+      const pct = parseFloat(b.dataset.pct);
+      let val = (st.bal[f] || 0) * pct;
+      if(f === "BNB" && pct === 1 && val > 0.003) val -= 0.003;
+      el("inpFromAmt").value = val > 0 ? val.toFixed(4) : "0";
+      scheduleQuote();
+    };
+  });
+
+  el("btnFlipPair").onclick = () => {
+    const tmp = el("selFromTok").value;
+    el("selFromTok").value = el("selToTok").value;
+    el("selToTok").value = tmp;
+    scheduleQuote();
+  };
+
+  el("btnCycleSlip").onclick = () => {
+    const opts = [0.1, 0.5, 1.0, 2.0];
+    st.slip = opts[(opts.indexOf(st.slip) + 1) % opts.length];
+    savePrefs(); renderSwap();
+  };
+
+  el("inpCustomSlip").oninput = () => {
+    const v = parseFloat(el("inpCustomSlip").value);
+    if(!isNaN(v) && v >= 0){ st.slip = v; savePrefs(); renderSwap(); }
+  };
+
+  el("selFromTok").onchange = () => { scheduleQuote(); renderSwap(); };
+  el("selToTok").onchange = () => { scheduleQuote(); renderSwap(); };
+  el("inpFromAmt").oninput = () => { scheduleQuote(); renderSwap(); };
+  el("inpTopSearch").oninput = renderRwa;
+
+  el("btnSimTick").onclick = refreshOnChainBalances;
+  el("btnBuySpot").onclick = () => {
+    const sym = el("selSpotSym").value;
+    el("selFromTok").value = "USDT";
+    el("selToTok").value = sym;
+    el("inpFromAmt").value = el("inpSpotUsd").value || "10";
+    switchPage("swap");
+    scheduleQuote();
+  };
+  el("btnSellSpot").onclick = () => {
+    const sym = el("selSpotSym").value;
+    el("selFromTok").value = sym;
+    el("selToTok").value = "USDT";
+    switchPage("swap");
+    scheduleQuote();
+  };
+  el("selSpotSym").onchange = renderSpot;
+  el("btnStakeEarn").onclick = () => {
+    el("selFromTok").value = "USDT";
+    el("selToTok").value = "CAKE";
+    el("inpFromAmt").value = el("inpEarnUsdt").value || "100";
+    switchPage("swap");
+    scheduleQuote();
+  };
+
+  document.querySelectorAll("#tfBar .tf-btn").forEach((b) => {
+    b.onclick = () => { st.tf = b.dataset.tf; renderPortfolio(); };
+  });
+  document.querySelectorAll("#portSubTabs .seg-tab").forEach((b) => {
+    b.onclick = () => { st.portSub = b.dataset.psub; renderPortfolio(); };
+  });
+
+  renderAll();
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+</script>
+
+</body>
+</html>
